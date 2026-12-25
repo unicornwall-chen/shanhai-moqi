@@ -44,7 +44,9 @@ func _init(main) -> void:
 	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); Fit.changed.connect(_refit); _refit()
 func _refit() -> void:      # 介面避開瀏海；規則開著就照新比例重開
 	root.offset_left = Fit.l; root.offset_top = Fit.t; root.offset_right = -Fit.r; root.offset_bottom = -Fit.b
-	if modal and is_instance_valid(modal) and not modal.is_queued_for_deletion() and not modal.has_meta("keep"): rules(); rules()
+	if not modal or not is_instance_valid(modal) or modal.is_queued_for_deletion(): return
+	if modal.has_meta("album"): unmodal(); album()
+	elif not modal.has_meta("keep"): rules(); rules()
 
 ## 清掉對局介面；標題與選單會用到
 func clean() -> void:
@@ -75,6 +77,7 @@ func build() -> void:
 	info = panel("panel_paper"); info.position = Vector2(34, 196); info.size = Vector2(470, 300); info.mouse_filter = Control.MOUSE_FILTER_IGNORE; info.visible = false; root.add_child(info)
 	info_l = RichTextLabel.new(); info_l.bbcode_enabled = true; info_l.set_anchors_preset(Control.PRESET_FULL_RECT); info_l.offset_left = 34; info_l.offset_top = 28; info_l.offset_right = -28; info_l.offset_bottom = -20; info_l.scroll_active = false; info_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_l.add_theme_font_override("bold_font", Cards.body); info_l.add_theme_font_size_override("normal_font_size", 34); info_l.add_theme_font_size_override("bold_font_size", 38); info_l.add_theme_color_override("default_color", Color("2a2226")); info.add_child(info_l)
+	for c in root.find_children("*", "Control", true, false): if not c is BaseButton: c.mouse_filter = Control.MOUSE_FILTER_IGNORE      # 頭像等圖片會超出外框，不能擋住棋盤的點擊
 
 func _plate(i: int) -> void:
 	var w := 590.0
@@ -240,6 +243,7 @@ func rules() -> void:
 	var row := HBoxContainer.new(); row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); row.offset_top = -128; row.offset_bottom = -30; row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 26); p.add_child(row)
 	var mu := button("音樂：開" if Sfx.music_on else "音樂：關", false, 38, 270, 96); row.add_child(mu); mu.pressed.connect(func(): mu.text = "音樂：開" if Sfx.toggle_music() else "音樂：關")
 	var q := button("畫質：精細" if g.fine else "畫質：省電", false, 38, 290, 96); row.add_child(q); q.pressed.connect(func(): g.fine = not g.fine; g.quality(); Save.opt["fine"] = g.fine; Save.save(); q.text = "畫質：精細" if g.fine else "畫質：省電")
+	if g.playing: var al := button("山海契譜", false, 38, 250, 96); row.add_child(al); al.pressed.connect(func(): unmodal(); album())
 	if Fit.js and Fit.js.can(): var fu := button("全螢幕", false, 38, 230, 96); row.add_child(fu); fu.pressed.connect(func(): Fit.js.full())
 	if g.playing:
 		var lv := button("離開對局" if g.net else "暫存離開", false, 38, 260, 96); row.add_child(lv)
@@ -249,6 +253,9 @@ func rules() -> void:
 			else: g.leave())
 	var b := button("關閉", true, 38, 260, 96); row.add_child(b); b.pressed.connect(func(): modal.queue_free(); modal = null; if layer == 30: over(false))
 
+## 對局中翻契譜：蓋在棋盤上，關掉就回到原本的操作
+func album() -> void:
+	modal = _dim(); modal.set_meta("keep", true); modal.set_meta("album", true); modal.color.a = 0.9; Album.mine = g.m.players[g.me]["deck_key"]; modal.add_child(Album.new(self, unmodal))
 func unmodal() -> void:
 	if modal and is_instance_valid(modal): modal.queue_free()
 	modal = null

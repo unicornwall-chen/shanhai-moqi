@@ -266,7 +266,9 @@ func hop(i: int, id: int) -> void:
 		var oh := token_pos(o, m.players[o]["pos"])
 		if tokens[o].position.distance_to(oh) > 0.05: create_tween().tween_property(tokens[o], "position", oh, 0.2)
 
+var lit: Array = []                      # 目前亮起、可以選的格子
 func highlight(ids: Array, dim := true) -> void:
+	lit = ids.duplicate()
 	for k in tiles:
 		tiles[k]["mat"].set_shader_parameter("pulse", 1.0 if k in ids else 0.0)
 		tiles[k]["mat"].set_shader_parameter("dim", 1.0 if (dim and not ids.is_empty() and not k in ids) else 0.0)
@@ -310,6 +312,13 @@ func track(i: int, d := 14.5) -> void:
 	follow = tokens[i]; dist = d; pitch = 37.0; speed = 5.0; user_free = false; overview = false
 func see_all() -> void:
 	look(Vector3(0, 0, -0.5), 30.5 * _far(), 57.0, 4.5); overview = true
+## 鏡頭拉到剛好看得到這些格子，格子越大越好按
+func frame(ids: Array) -> void:
+	var lo := Vector3(99, 0, 99); var hi := -lo
+	for id in ids: lo = lo.min(tpos(id)); hi = hi.max(tpos(id))
+	var d := maxf((hi.x - lo.x + SX * 3.0) / (0.573 * 0.86 * Fit.a), ((hi.z - lo.z + SZ) * 0.8 + 3.0) / 0.34)
+	if ids.is_empty() or d > 26.0: see_all()
+	else: look(Vector3((lo.x + hi.x) * 0.5, 0, (lo.z + hi.z) * 0.5 - 0.4), maxf(d, 16.0), 57.0, 4.5)
 func _far() -> float: return maxf(1.0, 1.68 / Fit.a)      # 螢幕比較方時鏡頭退後，左右才不會切到格子
 func snap() -> void:
 	c_t = tgt; c_d = dist; c_p = pitch
@@ -376,22 +385,30 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed: _down = true; _press = e.position; _pt = Time.get_ticks_msec()
 			else:
-				if _down and e.position.distance_to(_press) < 22 and Time.get_ticks_msec() - _pt < 500: _tap(e.position)
+				if _down and e.position.distance_to(_press) < 44 and Time.get_ticks_msec() - _pt < 900: _tap(e.position)
 				_down = false
-	elif e is InputEventMouseMotion and _down and _touch.size() < 2 and e.position.distance_to(_press) > 22:
+	elif e is InputEventMouseMotion and _down and _touch.size() < 2 and e.position.distance_to(_press) > 44:
 		pan_by(e.relative)
 
+## 點選：照畫面上看到的範圍判定，土地、站在上面的神獸和人物都算同一格；有亮起的格子時先看亮的
 func _tap(p: Vector2) -> void:
-	var o := cam.project_ray_origin(p); var d := cam.project_ray_normal(p)
-	var best := -1; var bd := 1.35
-	for id in tiles:
-		var h: float = tiles[id].get("h", 0.4)
-		for y in [h, h + 0.9]:                       # 點到立牌也算
-			if y > h and m.tiles[id]["cid"] == "": continue
-			var hit: Vector3 = o + d * ((y - o.y) / d.y)
-			var c := tpos(id) + Vector3(0, 0, -0.42 if y > h else 0.0)
-			var q := Vector2(hit.x - c.x, hit.z - c.z).length() + (0.3 if y > h else 0.0)
-			if q < bd: bd = q; best = id
-	if best >= 0: tile_tapped.emit(best)
+	for ids in [lit, tiles.keys()]:
+		var best := -1; var bs := 9.0
+		for id in ids:
+			var s := _near(id, p)
+			if s < bs: bs = s; best = id
+		if best >= 0: tile_tapped.emit(best); return
+func _near(id: int, p: Vector2) -> float:               # 越小越準，9 表示沒點到
+	var a := tpos(id) + Vector3(0, top_h(m.tiles[id]), 0); var c := cam.unproject_position(a); var r := 9.0
+	var q := Vector2((p.x - c.x) / maxf(absf(cam.unproject_position(a + Vector3(SX * 0.5, 0, 0)).x - c.x), 40.0), (p.y - c.y) / maxf(absf(cam.unproject_position(a + Vector3(0, 0, SZ * 0.5)).y - c.y), 36.0))
+	if maxf(absf(q.x), absf(q.y)) <= 1.02: r = q.length()
+	var fs := []                                          # [腳的位置, 高, 半寬]
+	if m.tiles[id]["cid"] != "": fs.append([a + Vector3(-0.22, 0, -0.42), 2.0, 0.85])
+	for i in tokens.size(): if m.players[i]["pos"] == id: fs.append([tokens[i].position, 1.9, 0.55])
+	for f in fs:
+		var lo := cam.unproject_position(f[0]); var hi := cam.unproject_position(f[0] + Vector3(0, f[1], 0)); var w := maxf(absf(cam.unproject_position(f[0] + Vector3(f[2], 0, 0)).x - lo.x), 30.0)
+		var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, lo, hi)) / w
+		if d <= 1.0: r = minf(r, 0.25 + 0.5 * d)
+	return r
 func screen_of(id: int) -> Vector2:
 	return cam.unproject_position(tpos(id) + Vector3(0, top_h(m.tiles[id]) + 0.2, 0))

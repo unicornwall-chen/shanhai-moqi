@@ -18,6 +18,12 @@ func tex(id: String, blank := false) -> Texture2D:
 		v.render_target_update_mode = SubViewport.UPDATE_ONCE
 		v.add_child(_face(id, blank)); add_child(v); _vp[key] = v
 	return _vp[key].get_texture()
+## 契譜的大卡：兩倍解析度，字才會銳利。只留最近一張
+var _big: SubViewport = null
+func big(id: String) -> Texture2D:
+	if _big != null: _big.queue_free()
+	_big = SubViewport.new(); _big.size = Vector2i(W * 2, H * 2); _big.size_2d_override = Vector2i(W, H); _big.size_2d_override_stretch = true; _big.transparent_bg = true; _big.disable_3d = true; _big.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_big.add_child(_face(id)); add_child(_big); return _big.get_texture()
 ## 領地旗：主人的顏色配一個字，自己的旗子加金邊
 func flag(i: int, ch: String, mine: bool) -> Texture2D:
 	var key := "flag%d%s%s" % [i, ch, mine]

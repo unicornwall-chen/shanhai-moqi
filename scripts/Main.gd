@@ -363,13 +363,14 @@ class Human:
 				if t >= 0: h.clear_ui(); return {"i": i, "t": t}
 				h.show_hand(p, ok); h.prompt("擲骰前進，或先用一張符咒"); h.buttons([["go", "擲骰", true]])
 		return {}
-	func _pick(ts: Array, msg: String) -> int:
-		h.hide_hand(); h.hide_detail(); g.board.see_all(); g.board.highlight(ts); h.prompt(msg + "，點亮起的格子"); h.buttons([["no", "返回"]])
+	func _pick(ts: Array, msg: String, no := "這格現在不能選，請點亮起的格子") -> int:
+		h.hide_hand(); h.hide_detail(); g.board.frame(ts); g.board.highlight(ts); h.prompt(msg + "，點亮起的格子"); h.buttons([["no", "返回"]])
 		var r := -1
 		while true:
 			var c: Dictionary = await h.choice
 			if c.get("b", "") == "no": break
 			if c.get("tile", -1) in ts: r = c["tile"]; break
+			if c.has("tile"): h.toast(no, 1.4)
 		g.board.highlight([]); h.info.visible = false; g.board.track(g.me)
 		return r
 	func choose_dice(_p: Dictionary) -> int:
@@ -444,7 +445,7 @@ class Human:
 	func _command(p: Dictionary, ts: Array) -> Dictionary:
 		var id: int = ts[0]
 		if ts.size() > 1:
-			id = await _pick(ts, "選擇要下令的土地")
+			id = await _pick(ts, "選擇要下令的土地", "只能對這回合經過或停下的自己土地下令")
 			if id < 0: return {}
 		var t: Dictionary = m.tiles[id]; var cr: Dictionary = Db.cards[t["cid"]]
 		while true:
@@ -496,7 +497,7 @@ class Human:
 		return -1
 	func choose_sell(p: Dictionary, short: int) -> int:
 		var ts: Array = m.lands_of(p["i"]).map(func(t): return t["id"]); var pick := -1
-		h.hide_hand(); g.board.see_all(); g.board.highlight(ts); h.prompt("墨力還差 %d，選一塊土地變賣" % short); h.buttons([])
+		h.hide_hand(); g.board.frame(ts); g.board.highlight(ts); h.prompt("墨力還差 %d，選一塊土地變賣" % short); h.buttons([])
 		while true:
 			var c: Dictionary = await h.choice
 			if c.get("tile", -1) in ts:
@@ -505,7 +506,7 @@ class Human:
 			if c.get("b", "") == "ok" and pick >= 0: h.clear_ui(); return pick
 		return ts[0]
 	func choose_ferry(_p: Dictionary, docks: Array) -> int:
-		h.hide_hand(); g.board.see_all(); g.board.highlight(docks); h.prompt("渡口：點亮起的渡口，免費搭船過去"); h.buttons([["no", "不搭船", true]])
+		h.hide_hand(); g.board.frame(docks); g.board.highlight(docks); h.prompt("渡口：點亮起的渡口，免費搭船過去"); h.buttons([["no", "不搭船", true]])
 		var r := -1
 		while true:
 			var c: Dictionary = await h.choice

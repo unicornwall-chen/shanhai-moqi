@@ -89,7 +89,7 @@ func home() -> void:
 	var w := 374.0 if tk == "" or fin else 247.0; var x0 := -900.0
 	if w < 300.0: _btn(ui, "繼續故事", Rect2(x0, 14, w, 124), func(): prep(n), false, 42); x0 += w + 9.5
 	_btn(ui, "選章", Rect2(x0, 14, w, 124), chapters, false, 46 if w > 300.0 else 42); _btn(ui, "自由對局", Rect2(-140 - w, 14, w, 124), func(): prep(Save.opt["map"], false), false, 46 if w > 300.0 else 42)
-	_btn(ui, "連線對戰", Rect2(-900, 146, 760, 124), online, false, 50)
+	_btn(ui, "連線對戰", Rect2(-900, 146, 374, 124), online, false, 46); _btn(ui, "山海契譜", Rect2(-514, 146, 374, 124), album.bind("", home), false, 46)
 	_btn(ui, "里程碑 %d/%d" % [Save.got.size(), Save.MS.size()], Rect2(-900, 278, 374, 124), milestones, false, 46); _btn(ui, "規則", Rect2(-514, 278, 374, 124), g.rules, false, 46)
 	_lab(ui, "章節 %d/8　題款 %d/24　勝場 %d" % [Save.cleared(), Save.goals_n(), Save.c["wins"]], 32, Color("4a3c3c"), Rect2(-950, 416, 860, 50), 1)
 ## 一條飄動的雲海：top 離畫面底部多高、size 圖寬、speed 每秒幾像素、cut 往下多遠淡掉
@@ -154,8 +154,13 @@ func prep(id: int, story := true, lv := -1) -> void:
 		var d: Dictionary = Save.temps[tk]
 		if story: _lab(p, "暫存的對局", 34, RED, Rect2(640, 262, 486, 50), 2, true); _lab(p, "第 %d 輪．%s．%s" % [d["round"], LV[d["level"]], Db.decks[d["deck"]]["name"]], 32, INK, Rect2(560, 318, 566, 46), 2); _lab(p, "總值 %d 比 %d" % d["sum"], 32, SOFT, Rect2(560, 366, 566, 46), 2)
 		_btn(box, "返回", Rect2(-250, 386, 200, 124), chapters if story else home); _btn(box, "重新開始", Rect2(-38, 386, 330, 124), func(): g.begin(id, story, lv)); _btn(box, "接著玩　第 %d 輪" % d["round"] if story else "接著玩　%s 第 %d 輪" % [Story.ch(d["ch"])["name"], d["round"]], Rect2(304, 386, 616, 124), func(): g.resume(tk), true, 50); return
-	var pt := _pan(Rect2(-250, 384, 560, 130), "panel_dark"); _lab(pt, Db.decks[o["deck"]]["tip"], 32, Color("f6e7c4"), Rect2(20, 0, 520, 130), 1)
+	var pt := _pan(Rect2(-250, 384, 404, 130), "panel_dark"); _lab(pt, Db.decks[o["deck"]]["tip"], 32, Color("f6e7c4"), Rect2(20, 0, 364, 130), 1); _btn(box, "看牌", Rect2(164, 386, 152, 124), album.bind(o["deck"], prep.bind(id, story, lv)), false, 40)
 	_btn(box, "返回", Rect2(326, 386, 200, 124), chapters if story else home); _btn(box, "展開畫卷", Rect2(540, 386, 380, 124), func(): g.begin(id, story, lv), true, 50)
+
+# ---------- 契譜 ----------
+func album(deck: String, back: Callable) -> void:
+	if not _again: Album.deck = deck; Album.cur = ""; Album.mine = Save.opt["deck"]; Sfx.play("flip")
+	_re = album.bind(deck, back); _page("res://art/ui/desk.jpg", 0.45); root.add_child(Album.new(g.hud, back))
 
 # ---------- 里程碑 ----------
 func milestones() -> void:

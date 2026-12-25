@@ -137,7 +137,8 @@ func chain(pi: int, elem: String) -> float:
 func toll(t: Dictionary) -> int:
 	if t["owner"] < 0: return 0
 	var v: float = VALUE[t["lv"]] * TOLL[t["lv"]] * chain(t["owner"], t["elem"])
-	return int(round(v * float(Db.cards[t["cid"]].get("toll", 1.0)) * (2.0 if t["x2"] else 1.0) * bell_mul / 5.0)) * 5
+	var C: Dictionary = Db.cards[t["cid"]]; var bonus: float = C.get("toll", 1.0) if C.get("toll_elem", t["elem"]) == t["elem"] else 1.0      # 藤鹿只在木地上才多收
+	return int(round(v * bonus * (2.0 if t["x2"] else 1.0) * bell_mul / 5.0)) * 5
 
 ## 隊伍：一般對局每人一隊；聯手模式兩人同隊，總值與目標合併計算
 func foe(a: int, b: int) -> bool: return players[a]["team"] != players[b]["team"]

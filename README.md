@@ -43,6 +43,7 @@
 |---|---|
 | `scripts/Match.gd` | 規則核心，不含畫面，數值都在最上面的常數 |
 | `scripts/Story.gd` | 八章的棋盤、機關、對話、題款、結局台詞；改關卡只要改這裡 |
+| `scripts/Album.gd` | 《山海契譜》卡牌冊：45 張卡的說明、用法、來歷（文字在 `data/lore.json`） |
 | `scripts/Save.gd` | 存檔、對局暫存、里程碑、骰子造型 |
 | `scripts/Menu.gd` | 標題、選章、準備、結算、里程碑、結局畫面 |
 | `scripts/AI.gd` | 電腦對手 |
@@ -82,6 +83,8 @@
 | `tools/perf.tscn` | 量測各畫面的繪製負擔 |
 | `tools/make_fonts.py` | 改文案後執行，重新抽字型（原始字型放 `fonts/src/`） |
 | `tools/sim.tscn`、`tools/simon.tscn`、`tools/lensim.tscn` | 電腦對電腦批次對局：八章、連線地圖、長度與難度 |
+| `tools/taptest.tscn` | 點選測試：八張棋盤上每塊亮起的地都要點得到 |
+| `tools/albumshot.tscn` | 契譜截圖，並檢查文字有沒有超出版面 |
 | `tools/savetest.tscn` | 對局暫存：從中途接回，結果要和一口氣打完相同 |
 | `tools/saveshot.tscn` | 暫存相關畫面截圖 |
 | `tools/nettest.tscn` | 模擬掉包、斷線、重連，確認兩邊結果相同 |

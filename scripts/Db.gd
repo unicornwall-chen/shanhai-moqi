@@ -15,6 +15,7 @@ const TALL := {"shenyan": 2.65, "qinghe": 2.85, "helian": 2.95, "yuepan": 3.0, "
 var cards := {}
 var decks := {}
 var order: Array = []
+var lore := {}             # 契譜用：每張卡的用法與來歷
 var _tex := {}
 
 func _enter_tree() -> void:
@@ -23,6 +24,7 @@ func _enter_tree() -> void:
 		cards[c["id"]] = c
 		order.append(c["id"])
 	decks = d["decks"]
+	lore = JSON.parse_string(FileAccess.get_file_as_string("res://data/lore.json"))
 
 func tex(path: String) -> Texture2D:
 	if not _tex.has(path):
