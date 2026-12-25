@@ -129,7 +129,7 @@ func _links() -> void:
 			elif a > t["id"] and d.length() > 3.0:
 				any = true; var n := int(d.length() / 0.75)
 				for i in range(2, n - 1): _box(Vector3(0.24, 0.07, 0.24), Color("b98a4e"), p.lerp(q, float(i) / n) + Vector3(0, 0.06, 0), b)
-				var c := p.lerp(q, 0.5); _box(Vector3(0.95, 0.2, 0.42), Color("6b4128"), c + Vector3(0, 0.16, 0), b); _box(Vector3(0.36, 0.34, 0.36), Color("d8c8a0"), c + Vector3(0.05, 0.4, 0), b)
+				var f := Figure.new(1.7, 0.115, 0, 16); f.back.queue_free(); f.back = null; f.mats.resize(1); f.idle = 0.06; f.position = p.lerp(q, 0.5) + Vector3(0, 0.02, 0.1); f.put("tex", load("res://art/scene/bld_boat.png")); f.put("relief", load("res://art/relief/bld_boat.png")); add_child(f); pops.append(f)      # 烏篷船
 	if any: _bake(b)
 func _arrow(par: Node3D, pos: Vector3) -> void:
 	var a := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.62, 0.5, 0.12); a.mesh = pm; a.rotation = Vector3(-PI / 2, -PI / 2, 0); a.position = pos; var mt := StandardMaterial3D.new(); mt.albedo_color = Color("c23b2a"); a.material_override = mt; par.add_child(a)
@@ -138,7 +138,9 @@ func _mark_props(t: Dictionary, root: Node3D) -> Node3D:
 	if not (t["x2"] or t["wall"] or t["stage"]): return null
 	var b := Node3D.new(); b.position = Vector3(0, 0.34, -0.96); root.add_child(b)
 	if t["x2"]:
-		for sx in [-0.55, 0.55]: _roof(b, Vector3(sx, 0.32, 0), Vector3(0.62, 0.66, 0.5), Color("a24a2c")); _box(Vector3(0.24, 0.24, 0.06), Color("ffb040"), Vector3(sx, 0.14, 0.24), b)
+		for sx in [-0.56, 0.56]: _stand("kiln", 1.25, Vector3(sx, 0.0, 0.05), b)
+		return b
+	elif ResourceLoader.exists("res://art/scene/%s.png" % ("bld_wall" if t["wall"] else "bld_stage")): _stand("bld_wall" if t["wall"] else "bld_stage", 2.3, Vector3(0, 0, 0.1), b); return b      # 正式圖放進來就會用
 	elif t["wall"]:
 		_box(Vector3(2.1, 0.62, 0.26), Color("b59a68"), Vector3(0, 0.31, 0), b)
 		for k in 5: _box(Vector3(0.24, 0.2, 0.28), Color("a68a58"), Vector3(-0.88 + k * 0.44, 0.72, 0), b)
@@ -150,32 +152,15 @@ func _mark_props(t: Dictionary, root: Node3D) -> Node3D:
 func _roof(par: Node3D, pos: Vector3, sz: Vector3, col: Color) -> void:      # 四角攢尖頂
 	var r := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.03; c.bottom_radius = 0.72; c.height = 1.0; c.radial_segments = 4; c.rings = 1; r.mesh = c; r.rotation.y = PI / 4; var pv := Node3D.new(); pv.position = pos; pv.scale = sz; pv.add_child(r)
 	var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.roughness = 0.8; r.material_override = mt; par.add_child(pv)
+## 印門、山神祠、畫心閣、鐘樓、渡口：立體立牌，站在格子後半，字露在前面
+const BLD := {"gate": ["bld_gate", 2.4], "shrine": ["bld_shrine", 2.35], "castle": ["bld_castle", 2.6], "bell": ["bld_bell", 2.55], "ferry": ["bld_ferry", 2.5]}
+func _stand(n: String, h: float, pos: Vector3, par: Node3D) -> Figure:      # 不會動的立牌
+	var f := Figure.new(h, 0.115, 0, 16); f.back.queue_free(); f.back = null; f.mats.resize(1); f.idle = 0.0; f.position = pos; f.put("tex", load("res://art/scene/%s.png" % n)); f.put("relief", load("res://art/relief/%s.png" % n)); f.put("tint", Color.WHITE); par.add_child(f); return f
 func _building(t: Dictionary, root: Node3D, y: float) -> void:
-	var kind: String = t["kind"]
-	var red := Color("a23a2a"); var tile := Color("33525a"); var gold := Color("d9b45e"); var b := Node3D.new(); b.position = Vector3(0, y, -0.66); b.scale = Vector3.ONE * (0.84 if kind == "gate" else 0.70); root.add_child(b)
-	if kind == "gate" and m.rule.has("bell") and m.gates.size() > 2:      # 鐘樓
-		for sx in [-0.5, 0.5]:
-			for sz in [-0.3, 0.3]: _box(Vector3(0.13, 1.5, 0.13), red, Vector3(sx, 0.75, sz), b)
-		_box(Vector3(1.3, 0.1, 0.9), Color("cfc4ae"), Vector3(0, 0.05, 0), b); var be := MeshInstance3D.new(); var cb := CylinderMesh.new(); cb.top_radius = 0.16; cb.bottom_radius = 0.3; cb.height = 0.52; be.mesh = cb; var mb := StandardMaterial3D.new(); mb.albedo_color = Color("c8a24a"); be.material_override = mb; be.position = Vector3(0, 1.0, 0); b.add_child(be); _roof(b, Vector3(0, 1.74, 0), Vector3(1.45, 0.56, 1.15), tile)
-	elif kind == "ferry":         # 渡口小碼頭與船
-		for sx in [-0.7, 0.0, 0.7]: _box(Vector3(0.1, 0.5, 0.1), Color("6b4a30"), Vector3(sx, 0.25, 0.3), b)
-		_box(Vector3(1.7, 0.08, 0.5), Color("a57c4e"), Vector3(0, 0.46, 0.2), b); _box(Vector3(1.3, 0.26, 0.5), Color("6b4128"), Vector3(0, 0.2, -0.3), b); _roof(b, Vector3(0, 0.75, -0.3), Vector3(0.8, 0.4, 0.5), Color("d8c8a0"))
-	elif kind == "gate":            # 牌坊
-		for sx in [-0.86, 0.86]: _box(Vector3(0.17, 1.75, 0.17), red, Vector3(sx, 0.87, 0), b); _box(Vector3(0.3, 0.16, 0.3), Color("cfc4ae"), Vector3(sx, 0.08, 0), b)
-		_box(Vector3(2.15, 0.17, 0.2), red, Vector3(0, 1.58, 0), b); _box(Vector3(1.75, 0.12, 0.14), red, Vector3(0, 1.22, 0), b)
-		var pr := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.62, 0.36, 2.5); pr.mesh = pm; pr.rotation.y = PI / 2; pr.position = Vector3(0, 1.86, 0); var mt := StandardMaterial3D.new(); mt.albedo_color = tile; pr.material_override = mt; b.add_child(pr); _box(Vector3(2.56, 0.05, 0.08), gold, Vector3(0, 2.05, 0), b)
-		_box(Vector3(0.62, 0.34, 0.07), Color("20303a"), Vector3(0, 1.4, 0.12), b)
-		var l := Label3D.new(); l.text = Match.gate_name(t) + "印"; l.font = Cards.brush; l.font_size = 60; l.pixel_size = 0.0042; l.modulate = Color("f2d98f"); l.position = Vector3(0, 1.4, 0.17); b.add_child(l)
-	else:
-		var k := 1.0 if kind == "castle" else 0.8
-		_box(Vector3(1.7, 0.14, 1.1) * k, Color("cfc4ae"), Vector3(0, 0.07, 0), b)
-		for sx in [-0.62, 0.62]:
-			for sz in [-0.36, 0.36]: _box(Vector3(0.13, 1.05, 0.13) * k, red, Vector3(sx * k, 0.62 * k, sz * k), b)
-		if kind == "shrine": _box(Vector3(0.8, 0.7, 0.4), Color("6d3a52"), Vector3(0, 0.45, -0.1), b); _box(Vector3(0.36, 0.44, 0.04), gold, Vector3(0, 0.38, 0.12), b)
-		_roof(b, Vector3(0, 1.38 * k, 0), Vector3(1.75, 0.46, 1.25) * k, tile)
-		if kind == "castle": _box(Vector3(0.86, 0.34, 0.6), red, Vector3(0, 1.62, 0), b); _roof(b, Vector3(0, 1.98, 0), Vector3(1.2, 0.46, 0.9), tile)
-		var tip := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.08; sm.height = 0.18; tip.mesh = sm; var mg := StandardMaterial3D.new(); mg.albedo_color = gold; mg.metallic = 0.3; mg.roughness = 0.3; tip.material_override = mg; tip.position = Vector3(0, (2.24 if kind == "castle" else 1.64 * k), 0); b.add_child(tip)
-	_bake(b)
+	var kind: String = "bell" if t["kind"] == "gate" and m.rule.has("bell") and m.gates.size() > 2 else t["kind"]; var q: Array = BLD[kind]; var h: float = q[1]
+	var f := _stand(q[0], h, Vector3(0, y, -0.62), root)
+	if kind == "gate":      # 匾額上的字
+		var l := Label3D.new(); l.text = Match.gate_name(t) + "印"; l.font = Cards.brush; l.font_size = 84; l.pixel_size = 0.0036; l.modulate = Color("f6dc98"); l.outline_size = 10; l.outline_modulate = Color("14233f"); l.position = Vector3(-0.002 * h, (0.885 - 0.371) * h, 0.17); f.add_child(l)
 
 func tpos(id: int) -> Vector3:
 	return Vector3((m.tiles[id]["gx"] - ctr.x) * SX, 0, (m.tiles[id]["gz"] - ctr.y) * SZ)
@@ -324,7 +309,8 @@ func look(pos: Vector3, d := 15.5, p := 48.0, spd := 4.0) -> void:
 func track(i: int, d := 14.5) -> void:
 	follow = tokens[i]; dist = d; pitch = 37.0; speed = 5.0; user_free = false; overview = false
 func see_all() -> void:
-	look(Vector3(0, 0, -0.5), 30.5, 57.0, 4.5); overview = true
+	look(Vector3(0, 0, -0.5), 30.5 * _far(), 57.0, 4.5); overview = true
+func _far() -> float: return maxf(1.0, 1.68 / Fit.a)      # 螢幕比較方時鏡頭退後，左右才不會切到格子
 func snap() -> void:
 	c_t = tgt; c_d = dist; c_p = pitch
 
@@ -335,7 +321,7 @@ func intro() -> void:           # 開場：畫卷展開 → 掃過全景 → 落
 	for q in pops: q.visible = false; q.rotation.x = -1.5 if q is Figure or q.get_child_count() == 1 and pops.find(q) < 3 else 0.0
 	for t in tokens: t.visible = false
 	look(Vector3(0, 0, -1.5), 24.0, 68.0, 2.2); snap()
-	dist = 33.0; pitch = 60.0
+	dist = 33.0 * _far(); pitch = 60.0
 	Sfx.play("none", 2)
 	var tw := create_tween(); tw.tween_method(func(v: float) -> void:
 		scroll_mat.set_shader_parameter("reveal", v)

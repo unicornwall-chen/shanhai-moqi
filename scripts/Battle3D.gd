@@ -58,7 +58,7 @@ func _fx(kind: int, pos: Vector3, sz: Vector2, dur: float, c1: Color, c2: Color,
 
 func _wait(t: float) -> void: await get_tree().create_timer(t).timeout
 func _sp(s: String, k: String, v) -> void: mat[s].set_shader_parameter(k, v)
-func home(s: String) -> Vector3: return Vector3(-PX if s == "a" else PX, PY, 0)
+func home(s: String) -> Vector3: return Vector3((-PX if s == "a" else PX) * clampf(Fit.a / 1.78, 0.77, 1.24), PY, 0)      # 長螢幕把兩張卡拉開，中間放手牌；方螢幕靠攏，不會超出畫面
 
 func _process(dt: float) -> void:
 	if not visible: return
@@ -106,7 +106,7 @@ func open(b: Dictionary, m: Match) -> void:
 		var id: String = b["acid"] if s == "a" else t["cid"]
 		_sp(s, "face", Cards.tex(id, true)); fig[s].set_art("creatures", id); fig[s].put("p", 0.0); fig[s].put("flash", 0.0); fig[s].visible = false; _sp(s, "p", 0.0); _sp(s, "flash", 0.0); _sp(s, "shade", 1.0); card[s].visible = true; card[s].scale = Vector3.ONE
 		card[s].position = home(s) + Vector3(-9 if s == "a" else 9, 2.5, 2); card[s].rotation = Vector3(0, PI, 0.5 if s == "a" else -0.5)
-	title = Cards.label("%s 攻地　%s地 %d 級" % [m.players[b["a"]]["name"], Db.EN[t["elem"]] if t["elem"] != "none" else "素", t["lv"]], 44, Color("f6e7c4"), Cards.body, 14, Color("17121a")); title.set_anchors_preset(Control.PRESET_TOP_WIDE); title.offset_top = 22; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ui.add_child(title)
+	title = Cards.label("%s 攻地　%s地 %d 級" % [m.players[b["a"]]["name"], Db.EN[t["elem"]] if t["elem"] != "none" else "素", t["lv"]], 44, Color("f6e7c4"), Cards.body, 14, Color("17121a")); title.set_anchors_preset(Control.PRESET_TOP_WIDE); title.offset_top = 22 + Fit.t; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ui.add_child(title)
 
 func enter(b: Dictionary, m: Match) -> void:
 	for s in ["a", "d"]:

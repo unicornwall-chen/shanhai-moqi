@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
 <title>山海墨契</title>
 <meta name="description" content="水墨風 2.5D 卡牌領地桌遊。八章故事、兩個結局，還能兩人連線。手機和電腦的瀏覽器都能玩。">
 <meta property="og:type" content="website">
@@ -14,8 +14,10 @@
 <meta name="theme-color" content="#ede3cc">
 <style>
 html,body,#canvas{margin:0;padding:0;border:0}
-body{background:#ede3cc;overflow:hidden;touch-action:none}
-#canvas{display:block}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
+body{background:#ede3cc;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{display:block;position:absolute;left:0;top:0;transform-origin:0 0}
+#inset{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #canvas:focus{outline:none}
 #status{position:absolute;inset:0;background:#ede3cc url(loading.jpg) center/cover no-repeat;display:flex;align-items:flex-end;justify-content:center;visibility:hidden}
 #load{width:min(560px,78vw);margin-bottom:7vh;padding:14px 22px 16px;background:rgba(247,240,222,.92);border:2px solid #241c20;border-radius:8px;color:#241c20;font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center;box-sizing:border-box}
@@ -28,6 +30,7 @@ $GODOT_HEAD_INCLUDE
 <body>
 <canvas id="canvas">這個瀏覽器無法顯示遊戲畫面，請改用 Chrome、Safari 或 Edge 的最新版本。</canvas>
 <noscript>請開啟 JavaScript 才能玩。</noscript>
+<div id="inset"></div>
 <div id="status"><div id="load"><span id="msg">畫卷載入中…</span><div id="bar"><i></i></div></div></div>
 <script>
 // 引擎檔另存一份 gzip（約 9 MB），瀏覽器能解就下載小的；網址加上版本號，更新後不會混到舊檔
@@ -47,6 +50,7 @@ $GODOT_HEAD_INCLUDE
   };
 })();
 </script>
+<script src="fit.js"></script>
 <script src="$GODOT_URL"></script>
 <script>
 const GODOT_CONFIG = $GODOT_CONFIG;
@@ -59,7 +63,7 @@ const engine = new Engine(GODOT_CONFIG);
   if (Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED }).length) { fail('這個瀏覽器不支援 WebGL 2。請更新瀏覽器，或改用 Chrome、Safari、Edge 開啟。'); return; }
   engine.startGame({ onProgress: function (cur, total) {
     const p = total > 0 ? Math.min(100, Math.round(cur / total * 100)) : 0; bar.style.width = p + '%';
-    msg.textContent = p >= 100 ? '正在展開畫卷…' : '畫卷載入中 ' + p + '%（第一次約 30 MB）';
+    msg.textContent = p >= 100 ? '正在展開畫卷…' : '畫卷載入中 ' + p + '%（第一次約 30 MB）' + (window.shRot() ? '，請把手機轉橫' : '');
   } }).then(function () { box.remove(); }, function (e) { fail('載入失敗，請檢查網路後重新整理。', e); });
 })();
 </script>

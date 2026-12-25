@@ -28,6 +28,7 @@
 | 人物表情 | `<代號>_proud.png`、`_yield.png` | 對手贏、對手輸時的對話立繪 |
 | 法器與符咒 | `art/cards/<卡號>.jpg` | 640×516，鋪滿圖框 |
 | 八章畫卷 | `art/ui/ground_1.jpg`～`ground_8.jpg` | 3:2，2048×1365 |
+| 棋盤建築 | `art/scene/bld_gate.png` 等 | 用 `tools/intake_building.py` 收圖：去背、挖空、對齊台基；印門匾額的字由遊戲寫上 |
 | 連線地圖 | `art/ui/ground_11.jpg`～`ground_14.jpg` | 3:2，2048×1365 |
 | 結局大圖 | `art/ui/cg_normal.jpg`、`cg_true.jpg` | 16:9，沒有就略過 |
 | 配樂 | `audio/music/`：`bgm_title`、`bgm_ch1`～`bgm_ch8`、`bgm_battle`、`bgm_final`、`bgm_end`、`bgm_true`、`win`、`lose`（.mp3） | 用 `tools/music.py` 處理，會算好循環點 |
@@ -51,6 +52,8 @@
 | `scripts/Sfx.gd` | 音效與配樂：章節曲被戰鬥打斷會接回原處，戰鬥曲每場從不同段落開始 |
 | `web/music.js` | 網頁版配樂：需要時下載、解碼、無縫循環、淡入淡出 |
 | `web/shell.html`、`web/loading.jpg`、`web/cover.jpg` | 網頁版的載入畫面與分享縮圖（縮圖用 `tools/covershot.tscn` 重拍） |
+| `scripts/Fit.gd` | 畫面自適應：依螢幕比例放大介面、展開版面、避開瀏海；選單尺寸一律以 1920×1080 設計，由 `Menu._s()` 換算 |
+| `web/fit.js`、`tools/patch_index.py` | 網頁層：直拿時畫面轉 90 度填滿、全螢幕、瀏海寬度 |
 | `scripts/InkTitle.gd` | 標題：墨滴逐字落下成字 |
 | `shaders/title_bg.gdshader`、`shaders/cloud.gdshader` | 標題背景：流動的霧與飄動的雲 |
 | `tools/make_clouds.py` | 產生標題的雲與霧區遮罩；換 `title_bg.jpg` 後要重跑 |
@@ -74,6 +77,7 @@
 | `tools/intake_scene.py` | 收正式立體擺設、山屏、標題、卡背、圖示、結局大圖 |
 | `tools/music.py` | 收正式配樂：統一音量、做成無縫循環、寫入 `data/music.json` |
 | `tools/make_audio.py` | 產生音效 `audio/*.ogg` |
+| `tools/intake_building.py` | 收正式棋盤建築 |
 | `tools/slim.py` | 控制網頁版大小：換圖後跑一次再匯入 |
 | `tools/perf.tscn` | 量測各畫面的繪製負擔 |
 | `tools/make_fonts.py` | 改文案後執行，重新抽字型（原始字型放 `fonts/src/`） |

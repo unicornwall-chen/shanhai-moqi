@@ -25,7 +25,8 @@ var modal: Control
 var hand_shown := false
 
 func style(n: String, mg := 40, pad := 22) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new(); s.texture = load("res://art/ui/%s.png" % n); s.set_texture_margin_all(mg); s.content_margin_left = pad + 12; s.content_margin_right = pad + 12; s.content_margin_top = pad; s.content_margin_bottom = pad; return s
+	var s := StyleBoxTexture.new(); s.texture = load("res://art/ui/%s.png" % n); s.set_texture_margin_all(mg); s.set_expand_margin_all(9.0);      # 圖的四周有 14 像素透明邊，補回來才不會白白縮小
+	s.content_margin_left = pad + 12; s.content_margin_right = pad + 12; s.content_margin_top = pad; s.content_margin_bottom = pad; return s
 func button(t: String, red := false, size := 40, minw := 250, minh := 104) -> Button:
 	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(minw, minh); b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", size)
 	var n := "btn_red" if red else "btn"
@@ -40,7 +41,10 @@ func panel(n: String) -> Panel:
 
 func _init(main) -> void:
 	g = main; layer = 10
-	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
+	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); Fit.changed.connect(_refit); _refit()
+func _refit() -> void:      # 介面避開瀏海；規則開著就照新比例重開
+	root.offset_left = Fit.l; root.offset_top = Fit.t; root.offset_right = -Fit.r; root.offset_bottom = -Fit.b
+	if modal and is_instance_valid(modal) and not modal.is_queued_for_deletion(): rules(); rules()
 
 ## 清掉對局介面；標題與選單會用到
 func clean() -> void:
@@ -114,7 +118,7 @@ func toast(t: String, dur := 1.3) -> void:
 	tw.tween_interval(dur); tw.tween_callback(func(): if toast_l and toast_l.text == t: toast_l.modulate.a = 0)
 func prompt(t: String) -> void:
 	prompt_p.visible = t != ""; prompt_l.text = t
-	var up := 330.0 if hand_shown else 34.0
+	var up := (330.0 if cards.is_empty() or cards[0].size.y >= CH_ else 266.0) if hand_shown else 34.0
 	var w := clampf(t.length() * 38.0 + 120, 520, 1240)
 	prompt_p.offset_left = -w / 2; prompt_p.offset_right = w / 2; prompt_p.offset_top = -up - 92; prompt_p.offset_bottom = -up
 func buttons(list: Array) -> void:
@@ -131,11 +135,11 @@ func show_hand(p: Dictionary, fn := Callable(), only := false) -> void:
 	var idx := []
 	for i in p["hand"].size():
 		if not only or fn.call(p["hand"][i]): idx.append(i)
-	var n := idx.size(); var sc := 0.86 if only else 1.0; var gap := minf((CW + 8) * sc, 1240.0 / maxf(n, 1))      # 戰鬥中縮小一點，不蓋住攻命欄
+	var n := idx.size(); var sc := 0.86 if only else 1.0; var W := root.size.x; var gap := minf((CW + 8) * sc, (minf(1240.0, W * 0.34) if only else W - 780.0 - CW * 0.1) / maxf(n, 1)); var mid_x := 0.0 if only else 60.0      # 手牌讓出左邊的大卡與右邊的按鈕      # 戰鬥中縮小一點，不蓋住攻命欄
 	for k in n:
 		var i: int = idx[k]; var id: String = p["hand"][i]
 		var t := TextureButton.new(); t.texture_normal = Cards.tex(id); t.ignore_texture_size = true; t.stretch_mode = TextureButton.STRETCH_SCALE; t.size = Vector2(CW, CH_) * sc; t.focus_mode = Control.FOCUS_NONE
-		var x := (k - (n - 1) / 2.0) * gap - CW * sc / 2 - 40; t.position = Vector2(x, 60); t.set_meta("i", i); t.set_meta("ok", not fn.is_valid() or fn.call(id))
+		var x := (k - (n - 1) / 2.0) * gap - CW * sc / 2 + mid_x; t.position = Vector2(x, 60); t.set_meta("i", i); t.set_meta("ok", not fn.is_valid() or fn.call(id))
 		t.modulate = Color.WHITE if t.get_meta("ok") else Color(0.55, 0.52, 0.55)
 		t.pressed.connect(func(): Sfx.play("click"); choice.emit({"card": i})); hand_box.add_child(t); cards.append(t)
 		var tw := create_tween(); tw.tween_interval(k * 0.03); tw.tween_property(t, "position:y", _cy(t), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -185,7 +189,7 @@ func tile_info(t: Dictionary) -> void:
 func show_arrows(from: int, opts: Array) -> void:
 	clear_arrows()
 	for o in opts:
-		var b := button("", true, 60, 124, 124); b.size = Vector2(124, 124); root.add_child(b); b.position = g.board.screen_of(o) - Vector2(62, 62)
+		var b := button("", true, 60, 124, 124); b.size = Vector2(124, 124); root.add_child(b); b.position = g.board.screen_of(o) - root.position - Vector2(62, 62)
 		var d: Vector3 = g.board.tpos(o) - g.board.tpos(from)
 		b.text = ("" if absf(d.z) < 0.1 else ("上" if d.z < 0 else "下")); b.text = ("右" if d.x > 0.1 else ("左" if d.x < -0.1 else "")) + b.text
 		if b.text.length() > 1: b.add_theme_font_size_override("font_size", 42)
@@ -194,15 +198,15 @@ func clear_arrows() -> void:
 	for a in arrows: a.queue_free()
 	arrows.clear()
 func _process(_dt: float) -> void:
-	for a in arrows: a.position = g.board.screen_of(a.get_meta("o")) - Vector2(62, 62)
+	for a in arrows: a.position = g.board.screen_of(a.get_meta("o")) - root.position - Vector2(62, 62)
 
 # ---------- 對話、規則、結算 ----------
 func _dim() -> Control:
-	var c := ColorRect.new(); c.color = Color(0.05, 0.045, 0.07, 0.72); c.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(c); return c
+	var c := ColorRect.new(); c.color = Color(0.05, 0.045, 0.07, 0.72); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.offset_left = -Fit.l; c.offset_top = -Fit.t; c.offset_right = Fit.r; c.offset_bottom = Fit.b; root.add_child(c); return c
 func dialog(lines: Array, dim := 0.45) -> void:   # lines: [[角色圖, 名字, 台詞, 0左/1右]]
 	var bg := _dim(); bg.color.a = dim
 	var im := TextureRect.new(); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; im.size = Vector2(760, 760); bg.add_child(im)
-	var p := panel("panel_paper"); p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); p.offset_left = 120; p.offset_right = -120; p.offset_top = -330; p.offset_bottom = -40; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(p)
+	var p := panel("panel_paper"); p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); p.offset_left = 60 + Fit.l; p.offset_right = -60 - Fit.r; p.offset_top = -330; p.offset_bottom = -36 - Fit.b * 0.5; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.add_child(p)
 	var nm := Cards.label("", 46, Color("a3291c"), Cards.brush); nm.position = Vector2(60, 34); p.add_child(nm)
 	var tx := Cards.label("", 42, Color("2a2226")); tx.position = Vector2(60, 104); tx.size = Vector2(1500, 160); tx.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; p.add_child(tx)
 	var hint := Cards.label("點一下繼續", 28, Color("8a7a70")); hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); hint.offset_left = -230; hint.offset_top = -72; p.add_child(hint)
@@ -210,8 +214,8 @@ func dialog(lines: Array, dim := 0.45) -> void:   # lines: [[角色圖, 名字, 
 	for l in lines:
 		var pid := Db.portrait(l[0], l[4] if l.size() > 4 else ""); im.flip_h = l[3] == 0 and pid.ends_with("_34"); im.texture = Db.tex("res://art/characters/%s.png" % pid); im.size = Vector2(760, 760) if l[0] != "atuo" else Vector2(430, 430)
 		Cards.lit(im, pid, 0.045)
-		var py := root.size.y - 330 - im.size.y + (110 if l[0] != "atuo" else 50)
-		im.position = Vector2(140 if l[3] == 0 else root.size.x - 140 - im.size.x, py); im.modulate.a = 0; create_tween().tween_property(im, "modulate:a", 1.0, 0.2)
+		im.size *= clampf(Fit.view.y / 1080.0, 0.84, 1.25); var py := Fit.view.y - 330 - im.size.y + (110 if l[0] != "atuo" else 50)
+		im.position = Vector2(90 + Fit.l if l[3] == 0 else Fit.view.x - 90 - Fit.r - im.size.x, py); im.modulate.a = 0; create_tween().tween_property(im, "modulate:a", 1.0, 0.2)
 		nm.text = l[1]; tx.text = l[2]; tx.size.x = p.size.x - 120; tx.visible_ratio = 0
 		var tw := create_tween(); tw.tween_property(tx, "visible_ratio", 1.0, l[2].length() * 0.03)
 		if g.auto: await g.get_tree().create_timer(0.8).timeout
@@ -224,20 +228,23 @@ func dialog(lines: Array, dim := 0.45) -> void:   # lines: [[角色圖, 名字, 
 func rules() -> void:
 	if modal and is_instance_valid(modal): modal.queue_free(); modal = null; return
 	modal = _dim(); var M: Match = g.m if g.playing else null; var lp: int = int(M.rule.get("lap", Match.LAP_GAIN)) if M else Match.LAP_GAIN; var cn := "" if M == null else "\n[b][color=#a3291c]本章機關．%s[/color][/b]　%s" % [M.chapter["rule_name"], M.chapter["rule_text"]]
-	var p := panel("panel_paper"); p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -860; p.offset_right = 860; p.offset_top = -510; p.offset_bottom = 510; modal.add_child(p)
-	var r := RichTextLabel.new(); r.bbcode_enabled = true; r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 60; r.offset_right = -60; r.offset_top = 44; r.offset_bottom = -130; r.add_theme_font_override("bold_font", Cards.body); r.add_theme_font_size_override("normal_font_size", 34 if M == null else 32); r.add_theme_font_size_override("bold_font_size", 37 if M == null else 34); r.add_theme_color_override("default_color", Color("2a2226")); r.add_theme_constant_override("line_separation", 6)
+	var p := panel("panel_paper"); p.set_anchors_preset(Control.PRESET_FULL_RECT); p.offset_left = Fit.l + 30; p.offset_right = -Fit.r - 30; p.offset_top = Fit.t + 24; p.offset_bottom = -Fit.b - 24; modal.add_child(p)
+	var r := RichTextLabel.new(); r.bbcode_enabled = true; r.set_anchors_preset(Control.PRESET_FULL_RECT); r.offset_left = 62; r.offset_right = -62; r.offset_top = 40; r.offset_bottom = -140; r.add_theme_font_override("bold_font", Cards.body); r.add_theme_color_override("default_color", Color("2a2226")); r.add_theme_constant_override("line_separation", 6)
 	r.text = "[b][color=#a3291c]怎麼贏[/color][/b]　墨力加土地總值達到 %d，並回到畫心。滿 %d 輪就比總值。%s\n[b][color=#a3291c]一回合[/color][/b]　抽 1 張 → 可用 1 張符咒 → 擲骰前進 → 在停下的格子行動。\n[b][color=#a3291c]空地[/color][/b]　付墨力召喚神獸，土地就是你的，也可以改下領地令。\n[b][color=#a3291c]對手的地[/color][/b]　付過路費，或派手上的神獸攻地。打輸仍要付費。這回合路過的敵地也能攻打，多付 20 墨力。\n[b][color=#a3291c]領地令[/color][/b]　這回合路過或停留的己方土地，可升級、改屬性、換獸或移動。停在畫心、印門、山神祠時，全部己方土地都能選。\n[b][color=#a3291c]相剋[/color][/b]　木剋土、土剋水、水剋火、火剋金、金剋木。剋到對方時攻 +20。\n[b][color=#a3291c]地脈[/color][/b]　守地時，屬性相同每級命 +10；土地生神獸每級命 +5。\n　　　（木生火、火生土、土生金、金生水、水生木）\n[b][color=#a3291c]連地[/color][/b]　同屬性土地越多，過路費與地價越高，最高 1.8 倍。\n[b][color=#a3291c]繞圈[/color][/b]　每座印門都蓋印後回畫心，得 %d 加每塊土地 %d 墨力。\n[b][color=#a3291c]沒錢了[/color][/b]　付不出過路費時，自己選土地變賣，賣價就是地價。全賣光還不夠，就回畫心用 250 墨力重來，不會直接判輸。" % [M.target if M else 2000, M.max_round if M else 25, "" if M else "（各章不同）", lp, Match.LAP_PER_LAND] + cn
 	p.add_child(r)
-	var b := button("關閉", true, 38, 260, 96); b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); b.offset_left = 20; b.offset_right = 300; b.offset_top = -126; b.offset_bottom = -30; b.pressed.connect(func(): modal.queue_free(); modal = null; if layer == 30: over(false)); p.add_child(b)
-	var q := button("畫質：精細" if g.fine else "畫質：省電", false, 38, 300, 96); q.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); q.offset_left = -320; q.offset_right = -10; q.offset_top = -126; q.offset_bottom = -30; p.add_child(q)
-	var mu := button("音樂：開" if Sfx.music_on else "音樂：關", false, 38, 300, 96); mu.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); mu.offset_left = -660; mu.offset_right = -350; mu.offset_top = -126; mu.offset_bottom = -30; p.add_child(mu)
-	mu.pressed.connect(func(): mu.text = "音樂：開" if Sfx.toggle_music() else "音樂：關")
+	var plain := RegEx.create_from_string("\\[.*?\\]").sub(r.text, "", true); var room := Vector2(Fit.view.x - Fit.l - Fit.r - 60 - 124, Fit.view.y - Fit.t - Fit.b - 48 - 180); var z := 58      # 字盡量大，剛好放得下為止
+	while z > 28 and Cards.body.get_multiline_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, room.x, z, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_GRAPHEME_BOUND).y > room.y * 0.90: z -= 1
+	r.add_theme_font_size_override("normal_font_size", z); r.add_theme_font_size_override("bold_font_size", z + 2)
+	var row := HBoxContainer.new(); row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); row.offset_top = -128; row.offset_bottom = -30; row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 26); p.add_child(row)
+	var mu := button("音樂：開" if Sfx.music_on else "音樂：關", false, 38, 270, 96); row.add_child(mu); mu.pressed.connect(func(): mu.text = "音樂：開" if Sfx.toggle_music() else "音樂：關")
+	var q := button("畫質：精細" if g.fine else "畫質：省電", false, 38, 290, 96); row.add_child(q); q.pressed.connect(func(): g.fine = not g.fine; g.quality(); Save.opt["fine"] = g.fine; Save.save(); q.text = "畫質：精細" if g.fine else "畫質：省電")
+	if Fit.js and Fit.js.can(): var fu := button("全螢幕", false, 38, 230, 96); row.add_child(fu); fu.pressed.connect(func(): Fit.js.full())
 	if g.playing:
-		var lv := button("離開對局", false, 38, 260, 96); lv.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); lv.offset_left = 470; lv.offset_right = 780; lv.offset_top = -126; lv.offset_bottom = -30; p.add_child(lv)
+		var lv := button("離開對局", false, 38, 260, 96); row.add_child(lv)
 		lv.pressed.connect(func():
 			if lv.text == "離開對局": lv.text = "確定離開？"
 			else: g.leave())
-	q.pressed.connect(func(): g.fine = not g.fine; g.quality(); Save.opt["fine"] = g.fine; Save.save(); q.text = "畫質：精細" if g.fine else "畫質：省電")
+	var b := button("關閉", true, 38, 260, 96); row.add_child(b); b.pressed.connect(func(): modal.queue_free(); modal = null; if layer == 30: over(false))
 
 func _on_map() -> void:
 	if g.board.overview: g.board.track(g.m.cur)

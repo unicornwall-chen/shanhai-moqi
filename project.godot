@@ -9,6 +9,7 @@ boot_splash/bg_color=Color(0.93, 0.89, 0.8, 1)
 boot_splash/show_image=false
 
 [autoload]
+Fit="*res://scripts/Fit.gd"
 Db="*res://scripts/Db.gd"
 Cards="*res://scripts/Cards.gd"
 Save="*res://scripts/Save.gd"

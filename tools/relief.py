@@ -17,6 +17,7 @@ def build(f):
     z=inflate(m); z=np.minimum(z,.16)/.16; z=1-(1-z)**1.25; z*=.16; S=512
     Z=cv2.GaussianBlur(cv2.resize(z,(S,S),interpolation=cv2.INTER_CUBIC),(0,0),4.2)
     G=cv2.resize(g*a+(1-a)*.8,(S,S),interpolation=cv2.INTER_AREA); det=(cv2.GaussianBlur(G,(0,0),1.6)-cv2.GaussianBlur(G,(0,0),9))*(.012 if "/scene/" in f else .005)*cv2.resize(m.astype(np.float32),(S,S))   # 筆觸也帶一點起伏
+    if '/bld_' in f: Z=Z*.30                                                      # 建築本來就是平的，只留淡淡的起伏
     if '/kiln' in f: Z=Z*.35                                                     # 土窯是大圓頂，鼓太高會像石頭
     H=Z+det; gx=cv2.Sobel(H,cv2.CV_32F,1,0,ksize=3)/8*S; gy=cv2.Sobel(H,cv2.CV_32F,0,1,ksize=3)/8*S; nz=1/np.sqrt(gx**2+gy**2+1); nx,ny=-gx*nz,gy*nz
     out=np.dstack([np.clip(Z/.2,0,1),ny*.5+.5,nx*.5+.5])*255; o=f.replace('/creatures/','/relief/').replace('/characters/','/relief/').replace('/scene/','/relief/'); os.makedirs('art/relief',exist_ok=True); cv2.imwrite(o,np.clip(out,0,255).astype(np.uint8))

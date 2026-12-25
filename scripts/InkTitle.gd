@@ -6,7 +6,9 @@ const FALL := 0.46      # 落下
 const GAP := 0.74       # 每個字隔多久
 const BLOOM := 1.25     # 暈開
 static var shown := false
+static var clock := -1.0      # 演到幾秒；螢幕轉向重排時接著演
 var t := -1.0
+var landed := false           # 最後一滴已經落下
 var finished := false
 var _q: Array = []      # 每個字：{c, label, blot, hit, spk}
 var _swallow := 0.0
@@ -21,6 +23,7 @@ func _init(text: String, px: int, step: float) -> void:
 		var s: Array = []
 		for j in 9: var a := rng.randf_range(-PI, PI); s.append([Vector2(cos(a), sin(a) * 0.75 - 0.35) * rng.randf_range(190, 520), pow(rng.randf(), 2.0) * 6.5 + 1.8, rng.randf_range(0.26, 0.5)])      # 濺起的小墨點：方向、大小、飛多久
 		_q.append({"c": c, "label": l, "blot": b, "hit": false, "spk": s})
+	t = clock
 	if shown: t = 99.0; finished = true
 	_step()
 func _mat(n: String, grain: Texture2D, i: int) -> ShaderMaterial:
@@ -30,7 +33,7 @@ func _process(dt: float) -> void:
 	_swallow -= dt
 	if finished and _swallow < 0.0 and t > 90.0: set_process(false); set_process_input(false); return
 	if not finished:
-		t += minf(dt / maxf(Engine.time_scale, 0.01), 0.05); _step()
+		t += minf(dt / maxf(Engine.time_scale, 0.01), 0.05); clock = t; _step()
 		if t > GAP * (_q.size() - 1) + FALL + BLOOM: _end()
 func _step() -> void:
 	for i in _q.size():
@@ -40,8 +43,8 @@ func _step() -> void:
 		q["label"].scale = Vector2.ONE * (1.0 + 0.07 * exp(-maxf(s, 0.0) * 7.0))
 		if s > 0.0 and not q["hit"]:
 			q["hit"] = true
-			if not finished: Sfx.play("drop", 2.0, [0.84, 0.94, 1.06, 1.26][i % 4])
-			if i == _q.size() - 1: done.emit()      # 最後一滴落下，選單可以出來了
+			if not finished and s < 0.2: Sfx.play("drop", 2.0, [0.84, 0.94, 1.06, 1.26][i % 4])
+			if i == _q.size() - 1: landed = true; done.emit()      # 最後一滴落下，選單可以出來了
 	queue_redraw()
 func _end() -> void:
 	finished = true; shown = true; t = 99.0; _step()
@@ -53,7 +56,7 @@ func _input(e: InputEvent) -> void:      # 還在演的時候點一下：直接�
 func _draw() -> void:
 	var ink := Color(0.075, 0.06, 0.08)
 	for i in _q.size():
-		var q: Dictionary = _q[i]; var c: Vector2 = q["c"]; var s := t - i * GAP; var top := -global_position.y - 80.0
+		var q: Dictionary = _q[i]; var c: Vector2 = q["c"]; var s := t - i * GAP; var top := -global_position.y / scale.y - 80.0
 		if s > 0.0 and s < FALL:
 			var u := s / FALL; var y := lerpf(top, c.y, u * u); _drop(Vector2(c.x, y), 19.0, 1.3 + 1.9 * u, ink)
 			if u > 0.45: draw_circle(Vector2(c.x + 4, y - 120.0 - 60.0 * u), 6.0, ink); draw_circle(Vector2(c.x - 3, y - 165.0 - 90.0 * u), 3.5, ink)

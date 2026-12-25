@@ -43,7 +43,7 @@ func _ready() -> void:
 	dbox = Dice3D.new(); dbox.set_anchors_preset(Control.PRESET_FULL_RECT); dl.add_child(dbox)
 	var wl := CanvasLayer.new(); wl.layer = 50; add_child(wl)
 	wipe = ColorRect.new(); wipe.set_anchors_preset(Control.PRESET_FULL_RECT); wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE; var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/wipe.gdshader"); wm.set_shader_parameter("noise", load("res://art/fx/noise.png")); wipe.material = wm; wipe.visible = false; wl.add_child(wipe)
-	menu = Menu.new(self); add_child(menu); _rotate_hint(); fine = not DisplayServer.is_touchscreen_available() if Save.opt["fine"] == null else Save.opt["fine"]; quality()      # 手機預設省電
+	menu = Menu.new(self); add_child(menu); fine = not DisplayServer.is_touchscreen_available() if Save.opt["fine"] == null else Save.opt["fine"]; quality()      # 手機預設省電
 	for id in Db.order:
 		Cards.tex(id)
 		if Db.cards[id]["type"] == "creature": Cards.tex(id, true)
@@ -100,13 +100,6 @@ func _monkey() -> void:                # 測試用：隨機亂點，找錯誤與
 		if idle == 900: print("STUCK ", hud.prompt_l.text, " ", key); get_tree().quit(); return
 		_poke()
 	print("MONKEY DONE"); get_tree().quit()
-
-func _rotate_hint() -> void:           # 直拿手機時提示轉橫
-	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl)
-	var r := ColorRect.new(); r.color = Color("efe4cb"); r.set_anchors_preset(Control.PRESET_FULL_RECT); cl.add_child(r)
-	var l := Cards.label("請把手機轉橫", 150, Color("241c20"), Cards.brush); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; r.add_child(l)
-	var chk := func(): var s := DisplayServer.window_get_size(); cl.visible = s.y > s.x * 1.05
-	get_tree().root.size_changed.connect(chk); chk.call()
 
 func wait(t: float) -> void: await get_tree().create_timer(t).timeout
 func wipe_to(a: float, b: float, d := 0.5) -> void:

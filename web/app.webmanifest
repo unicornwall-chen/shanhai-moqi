@@ -1,0 +1,1 @@
+{"name":"山海墨契","short_name":"山海墨契","start_url":"./","scope":"./","display":"fullscreen","display_override":["fullscreen","standalone"],"orientation":"landscape","background_color":"#ede3cc","theme_color":"#ede3cc","icons":[{"src":"index.icon.png","sizes":"any","type":"image/png","purpose":"any"},{"src":"index.apple-touch-icon.png","sizes":"180x180","type":"image/png"}]}
