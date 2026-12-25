@@ -82,7 +82,7 @@ func _poke() -> void:
 	else: hud.choice.emit({"next": true})
 func _monkey() -> void:                # 測試用：隨機亂點，找錯誤與卡死
 	Engine.max_fps = 0
-	var games := 0; var idle := 0; var last := ""; var hop := 0
+	var games := 0; var idle := 0; var last := ""; var hop := 0; var out := 0; var back := 0; var rid: Match = null
 	while games < 9:
 		await get_tree().create_timer(0.25).timeout
 		Engine.time_scale = 20.0
@@ -95,10 +95,14 @@ func _monkey() -> void:                # 測試用：隨機亂點，找錯誤與
 			if hop % 12: var mb := menu.root.find_children("*", "Button", true, false).filter(func(b): return not b.disabled and not b.is_queued_for_deletion() and not b.text in ["展開畫卷", "同樣設定再一局"]); mb.pick_random().pressed.emit(); continue
 			games += 1; print("GAME ", games); Save.opt["deck"] = Save.decks.pick_random(); begin((games + want - 1) % 8 + 1 if want else (games - 1) % 8 + 1, games % 4 != 0, games % 3); continue
 		if m == null: continue
+		if m.resumed and m != rid: rid = m; back += 1
 		var key := str(m.round_no, m.cur, m.players.map(func(q): return [q["pos"], q["mana"], q["hand"]]))
 		idle = 0 if key != last else idle + 1; last = key
 		if idle == 900: print("STUCK ", hud.prompt_l.text, " ", key); get_tree().quit(); return
+		if playing and not _busy and randf() < 0.004:             # 隨時暫存離開，之後會從選單按到「接著玩」
+			out += 1; hud.keep(); await get_tree().process_frame; leave(); continue
 		_poke()
+	print("暫存離開 ", out, " 次，接回 ", back, " 次")
 	print("MONKEY DONE"); get_tree().quit()
 
 func wait(t: float) -> void: await get_tree().create_timer(t).timeout
@@ -122,25 +126,46 @@ func begin(id: int, story_: bool, lv: int) -> void:
 	me = 0; board.me = 0; tags = ["", Menu.LV[level]]; var hm = AIAgent.new() if auto else Human.new(self)
 	var ai := AIAgent.new(); ai.level = level
 	m.setup(self, [hm, ai], [Save.opt["deck"], foe], ["沈硯", Story.WHO[foe]], ["shenyan", foe], 11 if auto else seed_)
+	_open_board()
+func _open_board() -> void:
 	hud.build(); hud.visible = true; board.build(m)
 	for p in hud.plates: p["p"].visible = false
 	hud.top_box.visible = false
 	_busy = false
+	if not auto: m.mark = _mark
 	m.run()
+## 每回合開始自動暫存；關掉網頁或按「暫存」都能接回這一回合
+func _mark(q: Match) -> void:
+	if q == m: Save.temp_put(Save.temp_key(cid, story), {"at": int(Time.get_unix_time_from_system()), "ch": cid, "level": level, "foe": foe, "deck": m.players[0]["deck_key"], "round": m.round_no, "sum": [m.total(0), m.total(1)], "snap": m.snap()})
+func resume(k: String) -> void:
+	if _busy or not Save.temps.has(k): return
+	_busy = true; var d: Dictionary = Save.temps[k]; cid = d["ch"]; story = k != "f"; level = d["level"]; foe = d["foe"]
+	await wipe_to(0.0, 1.0, 0.45)
+	menu.close(); hud.over(false)
+	m = Match.new(); m.use_chapter(Story.ch(cid), story); me = 0; board.me = 0; tags = ["", Menu.LV[level]]
+	var ai := AIAgent.new(); ai.level = level
+	m.setup(self, [AIAgent.new() if auto else Human.new(self), ai], [d["deck"], foe], ["沈硯", Story.WHO[foe]], ["shenyan", foe]); m.restore(d["snap"])
+	_open_board()
 
 ## 作廢目前的對局：舊的流程停在原地，介面整組換新
 func _new_hud() -> void:
 	if hud: hud.queue_free()
 	hud = Hud.new(self); add_child(hud); hud.visible = false
+## 作廢目前的對局。要在畫面蓋住時呼叫：先把還沒播完的動作快轉到停住，舊對局才不會跑進下一局
 func _drop_match() -> void:
-	playing = false; Engine.time_scale = _spd
-	if m == null: return
-	m.view = Views.Halt.new()
-	for a in m.agents: a.m = null
+	playing = false
+	if m == null: Engine.time_scale = _spd; return
+	var old: Array = m.agents; var halt := Views.Halt.new(); m.mark = Callable(); m.view = halt; m.agents = old.map(func(_a): return halt)
+	if not m.over:
+		Sfx.hush = true; Engine.time_scale = 25.0; var t := Time.get_ticks_msec()
+		while not halt.hit and hud.choice.get_connections().is_empty() and (net == null or net.grew.get_connections().is_empty()) and Time.get_ticks_msec() - t < 1500: await get_tree().process_frame
+		Sfx.hush = false
+	Engine.time_scale = _spd
+	for a in old: a.m = null
 	battle.visible = false; get_viewport().disable_3d = false; dbox.visible = false; _new_hud()
-func leave() -> void:                  # 中途離開，不列入紀錄
-	if _busy: return
-	_busy = true; await wipe_to(0.0, 1.0, 0.4); _drop_match(); net_close(); menu.home(); _busy = false; await wipe_to(1.0, 2.0, 0.5)
+func leave() -> void:                  # 中途離開：單人局已經暫存，連線局不列入紀錄
+	if _busy or (net == null and m != null and m.over): hud.unmodal(); return      # 剛好分出勝負：看完結算再走
+	_busy = true; await wipe_to(0.0, 1.0, 0.4); await _drop_match(); net_close(); menu.home(); _busy = false; await wipe_to(1.0, 2.0, 0.5)
 
 # ---------- 連線 ----------
 func _clicks() -> void:                # 測試用：連線時隨機亂點
@@ -172,7 +197,7 @@ func begin_online() -> void:
 	while _busy: await get_tree().process_frame
 	if net == null or not net.in_game() or net.cfg["gid"] != gid: return
 	_busy = true; var c: Dictionary = net.cfg; story = false; cid = c["map"]; level = c["lvl"]
-	await wipe_to(0.0, 1.0, 0.4); menu.close(); _drop_match(); if m == null: _new_hud()
+	await wipe_to(0.0, 1.0, 0.4); menu.close(); await _drop_match(); if m == null: _new_hud()
 	me = net.seat(); board.me = me; tags = []
 	for i in c["ch"].size(): tags.append("你" if i == me else ("隊友" if i < 2 and not c["teams"].is_empty() else ("好友" if i < 2 else Menu.LV[c["lvl"]])))
 	_quiet = net.goal_n > 0; var hm = AIAgent.new() if auto else Human.new(self)
@@ -205,6 +230,10 @@ func _net_tick() -> void:
 # ---------- view ----------
 static func tune(id: int) -> String: return "bgm_ch%d" % {11: 1, 12: 2, 13: 5, 14: 6}.get(id, id)      # 連線地圖借用同景色的章節曲
 func match_start() -> void:
+	if m.resumed:
+		Sfx.fresh("bgm_final" if cid == 8 and story else "bgm_battle"); Sfx.music(tune(m.chapter["id"])); board.refresh_all(); board.place_tokens(); board.track(m.cur); board.snap()
+		for p in hud.plates: p["p"].visible = true
+		hud.top_box.visible = true; playing = true; hud.refresh(); await wipe_to(1.0, 2.0, 0.5); hud.toast("接著上次的對局，第 %d 輪" % m.round_no, 1.6); await wait(1.0); return
 	Sfx.fresh("bgm_final" if cid == 8 and story else "bgm_battle"); Sfx.music(tune(m.chapter["id"])); wipe_to(1.0, 2.0, 0.6); await board.intro()
 	if story: await hud.dialog(lines(m.chapter["open"]))
 	for p in hud.plates: p["p"].visible = true
@@ -301,6 +330,7 @@ func game_over(w: int) -> void:
 	for i in 6: board.splash((i * 5) % m.tiles.size(), Db.PC[w], 6.0); await wait(0.15)
 	hud.toast("%s，%s 勝" % ["總值 " + " 比 ".join(m.players.map(func(q): return str(m.total(q["i"])))), "、".join(m.mates(w).map(func(k): return m.players[k]["name"]))], 3.0); await wait(1.6)
 	var rec := Save.record(m, cid, story, level, me)
+	if net == null: Save.temp_del(Save.temp_key(cid, story))      # 記下結果之後才刪暫存
 	if story: await hud.dialog(lines(m.chapter["win" if w == 0 else "lose"], "yield" if w == 0 else "proud"))
 	if net and net.in_game():
 		if auto or OS.get_cmdline_user_args().has("--clicks"): print("END online seat ", me, " winner ", w, " round ", m.round_no, " digest ", Online.digest(m))

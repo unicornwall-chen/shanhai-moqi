@@ -190,10 +190,31 @@ func spell_ok(p: Dictionary, id: String) -> bool:
 	if Db.cards[id]["fx"] == "gate": return p["seals"].size() < gates.size()
 	return true
 
+# ---------- 暫存 ----------
+## 每一回合開始前呼叫 mark；snap() 是這一刻的完整狀態（含牌堆順序與亂數），接回來骰子點數也一樣
+var mark := Callable()
+var resumed := false
+const SNAP := 1                                        # 格式改變時加一，舊的暫存就不會被誤用
+func snap() -> Dictionary:
+	return {"v": SNAP, "ch": int(chapter["id"]), "target": target, "rounds": max_round, "round": round_no, "cur": cur, "bell": bell_mul, "stats": stats.duplicate(true), "seed": rng.seed, "state": rng.state,
+		"tiles": tiles.map(func(t): return [t["owner"], t["cid"], t["hp"], t["lv"], t["elem"]]), "players": players.duplicate(true)}
+## 能不能用：版本相同、棋盤格數相同、卡片都還在
+static func snap_ok(d: Dictionary) -> bool:
+	if d.get("v", 0) != SNAP or not d.has("players") or d.get("tiles", []).size() != make_board(Story.ch(d["ch"])).size(): return false
+	for p in d["players"]:
+		for id in p["hand"] + p["deck"] + p["discard"]: if not Db.cards.has(id): return false
+	for q in d["tiles"]: if q[1] != "" and not Db.cards.has(q[1]): return false
+	return true
+func restore(d: Dictionary) -> void:                   # 在 setup() 之後呼叫
+	target = d["target"]; max_round = d["rounds"]; round_no = d["round"]; cur = d["cur"]; bell_mul = d["bell"]; stats = d["stats"].duplicate(true); rng.seed = d["seed"]; rng.state = d["state"]
+	for i in tiles.size(): var q: Array = d["tiles"][i]; tiles[i]["owner"] = q[0]; tiles[i]["cid"] = q[1]; tiles[i]["hp"] = q[2]; tiles[i]["lv"] = q[3]; tiles[i]["elem"] = q[4]
+	players = d["players"].duplicate(true); resumed = true
+
 # ---------- 主流程 ----------
 func run() -> void:
 	await view.match_start()
 	while not over:
+		if mark.is_valid(): mark.call(self)
 		await _turn(players[cur])
 		if over: break
 		cur = (cur + 1) % players.size()

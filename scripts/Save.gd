@@ -20,6 +20,7 @@ const MS := [
 const DICE := [["jade", "白玉", 0, Color("ffffff")], ["cinnabar", "朱砂", 4, Color("ff9a84")], ["celadon", "青瓷", 8, Color("9fe0cf")], ["gold", "泥金", 12, Color("ffd36b")], ["ink", "墨玉", 16, Color("8f93b8")]]
 
 func _enter_tree() -> void:
+	_temp_load()
 	var f := ConfigFile.new()
 	if f.load(PATH) != OK: return
 	ch = f.get_value("s", "ch", ch); got = f.get_value("s", "got", got); dice = f.get_value("s", "dice", dice); ending = f.get_value("s", "ending", ending)
@@ -89,3 +90,22 @@ func check() -> Array:
 func dice_color() -> Color:
 	for d in DICE: if d[0] == dice: return d[3]
 	return Color.WHITE
+
+# ---------- 對局暫存 ----------
+## 每章一份（"s1"～"s8"）加自由對局一份（"f"），另存一個檔，不會影響章節進度
+const TEMP := "user://match.cfg"
+var temps := {}
+func temp_key(id: int, story: bool) -> String: return "s%d" % id if story else "f"
+func _temp_load() -> void:
+	var f := ConfigFile.new()
+	if f.load(TEMP) != OK: return
+	var o = f.get_value("m", "all", {})
+	if o is Dictionary: for k in o: if o[k] is Dictionary and Match.snap_ok(o[k].get("snap", {})): temps[k] = o[k]
+func _temp_save() -> void: var f := ConfigFile.new(); f.set_value("m", "all", temps); f.save(TEMP)
+func temp_put(k: String, d: Dictionary) -> void: temps[k] = d; _temp_save()
+func temp_del(k: String) -> void: if temps.has(k): temps.erase(k); _temp_save()
+func temp_last() -> String:                            # 最近一次玩的是哪一局
+	var b := ""
+	for k in temps: if b == "" or temps[k]["at"] > temps[b]["at"]: b = k
+	return b
+func temp_name(k: String) -> String: var S := Story.ch(temps[k]["ch"]); return ("第%s章 %s" % ["一二三四五六七八"[temps[k]["ch"] - 1], S["name"]]) if k != "f" else "自由對局 " + S["name"]

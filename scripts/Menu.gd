@@ -42,7 +42,10 @@ func _lab(par: Control, t: String, size: int, col: Color, r: Rect2, al := 0, bru
 func _wrap(par: Control, t: String, size: int, col: Color, r: Rect2) -> Label:
 	var l := _lab(par, "", size, col, r); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; l.size = _s(r).size; l.set_deferred("size", _s(r).size); return l
 func _btn(par: Control, t: String, r: Rect2, fn: Callable, red := false, size := 42) -> Button:
-	var b: Button = g.hud.button(t, red, int(size * Fit.font), 60, 40); var q := _s(r); b.position = q.position; b.size = q.size; b.pressed.connect(fn); par.add_child(b); return b
+	var b: Button = g.hud.button(t, red, int(size * Fit.font), 60, 40); var q := _s(r); b.pressed.connect(fn); par.add_child(b)
+	var z := int(size * Fit.font); var room: float = q.size.x - b.get_theme_stylebox("normal").get_minimum_size().x - 8.0      # 字太長就縮到放得下，不撐出版面
+	while t != "" and z > 20 and b.get_theme_font("font").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > room: z -= 1
+	b.add_theme_font_size_override("font_size", z); b.position = q.position; b.size = q.size; return b
 func _pan(r: Rect2, n := "panel_paper") -> Panel:
 	var p: Panel = g.hud.panel(n); p.position = _s(r).position; p.size = _s(r).size; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(p); return p
 ## 兩行式選項：標題＋說明，選中時亮起
@@ -78,10 +81,14 @@ func home() -> void:
 		ui.modulate.a = 0.0; ui.position.y = 26.0
 		ti.done.connect(func() -> void: var tw := ui.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); tw.tween_property(ui, "modulate:a", 1.0, 0.7).set_delay(0.35); tw.tween_property(ui, "position:y", 0.0, 0.7).set_delay(0.35))
 	var n := Save.next_ch(); var fin := Save.cleared() == 8; var S := Story.ch(n)
-	if Save.goals_n() == 24 and fin and Save.ending < 2: _btn(ui, "落下最後一筆", Rect2(-900, -150, 760, 150), func(): ending(true), true, 60)
+	var tk := Save.temp_last()
+	if tk != "": _btn(ui, "接著玩　%s 第 %d 輪" % [Save.temp_name(tk), Save.temps[tk]["round"]], Rect2(-900, -150, 760, 150), func(): g.resume(tk), true, 48)
+	elif Save.goals_n() == 24 and fin and Save.ending < 2: _btn(ui, "落下最後一筆", Rect2(-900, -150, 760, 150), func(): ending(true), true, 60)
 	elif fin: _btn(ui, "選擇章節", Rect2(-900, -150, 760, 150), chapters, true, 60)
 	else: _btn(ui, "%s　第 %d 章 %s" % ["開始故事" if Save.cleared() == 0 else "繼續故事", n, S["name"]], Rect2(-900, -150, 760, 150), func(): prep(n), true, 52)
-	_btn(ui, "選章", Rect2(-900, 14, 374, 124), chapters, false, 46); _btn(ui, "自由對局", Rect2(-514, 14, 374, 124), func(): prep(Save.opt["map"], false), false, 46)
+	var w := 374.0 if tk == "" or fin else 247.0; var x0 := -900.0
+	if w < 300.0: _btn(ui, "繼續故事", Rect2(x0, 14, w, 124), func(): prep(n), false, 42); x0 += w + 9.5
+	_btn(ui, "選章", Rect2(x0, 14, w, 124), chapters, false, 46 if w > 300.0 else 42); _btn(ui, "自由對局", Rect2(-140 - w, 14, w, 124), func(): prep(Save.opt["map"], false), false, 46 if w > 300.0 else 42)
 	_btn(ui, "連線對戰", Rect2(-900, 146, 760, 124), online, false, 50)
 	_btn(ui, "里程碑 %d/%d" % [Save.got.size(), Save.MS.size()], Rect2(-900, 278, 374, 124), milestones, false, 46); _btn(ui, "規則", Rect2(-514, 278, 374, 124), g.rules, false, 46)
 	_lab(ui, "章節 %d/8　題款 %d/24　勝場 %d" % [Save.cleared(), Save.goals_n(), Save.c["wins"]], 32, Color("4a3c3c"), Rect2(-950, 416, 860, 50), 1)
@@ -109,7 +116,7 @@ func chapters() -> void:
 		_lab(p, S["name"], 46, INK, Rect2(28, 252, 240, 60), 0, true)
 		_lab(p, S["rule_name"] if op else "完成上一章後開放", 28, SOFT, Rect2(30, 312, 300, 38))
 		for k in 3: _seal(p, Vector2(266 + k * 52, 258), 46, "題款印"[k], gs[k])
-		var b := _btn(p, ("再走一次" if Save.clear_of(i + 1) else "進入") if op else "未開放", Rect2(24, 352, 396, 84), func(): prep(i + 1), op and not Save.clear_of(i + 1), 36); b.disabled = not op
+		var b := _btn(p, ("接著玩　第 %d 輪" % Save.temps["s%d" % (i + 1)]["round"] if Save.temps.has("s%d" % (i + 1)) else ("再走一次" if Save.clear_of(i + 1) else "進入")) if op else "未開放", Rect2(24, 352, 396, 84), func(): prep(i + 1), op and (not Save.clear_of(i + 1) or Save.temps.has("s%d" % (i + 1))), 36); b.disabled = not op
 
 # ---------- 對局準備 ----------
 func prep(id: int, story := true, lv := -1) -> void:
@@ -142,6 +149,11 @@ func prep(id: int, story := true, lv := -1) -> void:
 	for i in ks.size():
 		var k: String = ks[i]; var has: bool = k in Save.decks; var w := 992.0 / per
 		_cell(p, Rect2(140 + (i % per) * w, 602 + int(i / per) * 92, w - 7, 88), Db.decks[k]["name"] if has else "未取得", "", o["deck"] == k, func(): o["deck"] = k; again.call(), not has)
+	var tk := Save.temp_key(id, story)
+	if Save.temps.has(tk):      # 有暫存：先給「接著玩」，要重來再按重新開始
+		var d: Dictionary = Save.temps[tk]
+		if story: _lab(p, "暫存的對局", 34, RED, Rect2(640, 262, 486, 50), 2, true); _lab(p, "第 %d 輪．%s．%s" % [d["round"], LV[d["level"]], Db.decks[d["deck"]]["name"]], 32, INK, Rect2(560, 318, 566, 46), 2); _lab(p, "總值 %d 比 %d" % d["sum"], 32, SOFT, Rect2(560, 366, 566, 46), 2)
+		_btn(box, "返回", Rect2(-250, 386, 200, 124), chapters if story else home); _btn(box, "重新開始", Rect2(-38, 386, 330, 124), func(): g.begin(id, story, lv)); _btn(box, "接著玩　第 %d 輪" % d["round"] if story else "接著玩　%s 第 %d 輪" % [Story.ch(d["ch"])["name"], d["round"]], Rect2(304, 386, 616, 124), func(): g.resume(tk), true, 50); return
 	var pt := _pan(Rect2(-250, 384, 560, 130), "panel_dark"); _lab(pt, Db.decks[o["deck"]]["tip"], 32, Color("f6e7c4"), Rect2(20, 0, 520, 130), 1)
 	_btn(box, "返回", Rect2(326, 386, 200, 124), chapters if story else home); _btn(box, "展開畫卷", Rect2(540, 386, 380, 124), func(): g.begin(id, story, lv), true, 50)
 

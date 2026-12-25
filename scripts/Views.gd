@@ -31,28 +31,38 @@ class Quiet:
 	func game_over(w): await g.game_over(w)
 class Halt:
 	signal never
-	func match_start(): await never
-	func turn_start(_p,_i): await never
-	func turn_end(_p): await never
-	func dice(_p,_v): await never
-	func step(_p,_a,_b,_c): await never
-	func gate(_p,_t,_g): await never
-	func lap(_p,_t,_g): await never
-	func spell(_p,_i,_t): await never
-	func drew(_p,_i): await never
-	func gain(_p,_g,_w): await never
-	func tile_hit(_t,_d,_e,_k): await never
-	func tile_changed(_t): await never
-	func warp(_p,_t,_f := false): await never
-	func event(_k,_t,_i): await never
-	func summon(_p,_t): await never
-	func level_up(_p,_t): await never
-	func moved(_p,_a,_b): await never
-	func toll(_p,_o,_f,_t): await never
-	func sold(_p,_t,_g,_s): await never
-	func bankrupt(_p): await never
-	func battle_begin(_b): await never
-	func battle_item(_b,_s): await never
-	func battle_fight(_b,_r): await never
-	func battle_end(_b,_r): await never
-	func game_over(_w): await never
+	var hit := false                     # 舊對局已經停住
+	func _x(): hit = true; await never
+	func match_start(): await _x()
+	func turn_start(_p,_i): await _x()
+	func turn_end(_p): await _x()
+	func dice(_p,_v): await _x()
+	func step(_p,_a,_b,_c): await _x()
+	func gate(_p,_t,_g): await _x()
+	func lap(_p,_t,_g): await _x()
+	func spell(_p,_i,_t): await _x()
+	func drew(_p,_i): await _x()
+	func gain(_p,_g,_w): await _x()
+	func tile_hit(_t,_d,_e,_k): await _x()
+	func tile_changed(_t): await _x()
+	func warp(_p,_t,_f := false): await _x()
+	func event(_k,_t,_i): await _x()
+	func summon(_p,_t): await _x()
+	func level_up(_p,_t): await _x()
+	func moved(_p,_a,_b): await _x()
+	func toll(_p,_o,_f,_t): await _x()
+	func sold(_p,_t,_g,_s): await _x()
+	func bankrupt(_p): await _x()
+	func battle_begin(_b): await _x()
+	func battle_item(_b,_s): await _x()
+	func battle_fight(_b,_r): await _x()
+	func battle_end(_b,_r): await _x()
+	func game_over(_w): await _x()
+	func choose_spell(_p): await _x()
+	func choose_dice(_p): await _x()
+	func choose_dir(_p, _o, _s): await _x()
+	func choose_land(_p, _c): await _x()
+	func choose_item(_p, _b, _s): await _x()
+	func choose_sell(_p, _s): await _x()
+	func choose_ferry(_p, _d): await _x()
+	func choose_discard(_p): await _x()

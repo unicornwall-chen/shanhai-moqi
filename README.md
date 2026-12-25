@@ -1,6 +1,6 @@
 # 山海墨契
 
-水墨風 2.5D 卡牌領地桌遊（Godot 4.5，1920×1080，電腦與手機瀏覽器都能玩）。全八章故事、24 個題款、18 個里程碑、兩個結局，外加兩人連線對戰（四張地圖，另有 1～2 位電腦對手）。
+水墨風 2.5D 卡牌領地桌遊（Godot 4.5，1920×1080，電腦與手機瀏覽器都能玩）。全八章故事、24 個題款、18 個里程碑、兩個結局，外加兩人連線對戰（四張地圖，另有 1～2 位電腦對手）。單人對局每回合自動暫存，關掉網頁也能從標題「接著玩」。
 
 **直接玩（手機、電腦都可以，手機請橫拿）：https://unicornwall-chen.github.io/shanhai-moqi/**
 
@@ -14,7 +14,7 @@
 
 ## 發佈
 
-推到 `main` 分支後，Actions 會先自動打完第一章，沒有錯誤才匯出並發佈到 Pages（Settings → Pages → Source 要選 GitHub Actions）。想在自己電腦匯出：`tools/build_web.sh <godot 執行檔>`，結果在 `build/web`。
+推到 `main` 分支後，Actions 會先自動打完第一章、跑一次暫存測試，沒有錯誤才匯出並發佈到 Pages（Settings → Pages → Source 要選 GitHub Actions）。想在自己電腦匯出：`tools/build_web.sh <godot 執行檔>`，結果在 `build/web`。
 
 ## 換上正式美術與音樂
 
@@ -43,7 +43,7 @@
 |---|---|
 | `scripts/Match.gd` | 規則核心，不含畫面，數值都在最上面的常數 |
 | `scripts/Story.gd` | 八章的棋盤、機關、對話、題款、結局台詞；改關卡只要改這裡 |
-| `scripts/Save.gd` | 存檔、里程碑、骰子造型 |
+| `scripts/Save.gd` | 存檔、對局暫存、里程碑、骰子造型 |
 | `scripts/Menu.gd` | 標題、選章、準備、結算、里程碑、結局畫面 |
 | `scripts/AI.gd` | 電腦對手 |
 | `scripts/Online.gd` | 連線對戰：兩邊跑同一局、只交換決定，斷線重連會快轉補上 |
@@ -82,6 +82,8 @@
 | `tools/perf.tscn` | 量測各畫面的繪製負擔 |
 | `tools/make_fonts.py` | 改文案後執行，重新抽字型（原始字型放 `fonts/src/`） |
 | `tools/sim.tscn`、`tools/simon.tscn`、`tools/lensim.tscn` | 電腦對電腦批次對局：八章、連線地圖、長度與難度 |
+| `tools/savetest.tscn` | 對局暫存：從中途接回，結果要和一口氣打完相同 |
+| `tools/saveshot.tscn` | 暫存相關畫面截圖 |
 | `tools/nettest.tscn` | 模擬掉包、斷線、重連，確認兩邊結果相同 |
 | `tools/netshot.tscn` | 連線各頁截圖 |
 

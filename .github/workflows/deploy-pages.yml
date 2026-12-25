@@ -63,6 +63,8 @@ jobs:
             echo "::error::Godot 回報程式錯誤，停止發佈"; exit 1
           fi
           grep "END ch1" check.log || { echo "::error::第一章沒有打完，停止發佈"; tail -30 check.log; exit 1; }
+          timeout 400 $GODOT --headless --path . res://tools/savetest.tscn > check.log 2>&1 || { echo "::error::對局暫存測試沒有通過"; tail -20 check.log; exit 1; }
+          grep "暫存測試" check.log
           rm -f check.log
 
       - name: 匯出網頁版

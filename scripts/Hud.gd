@@ -44,7 +44,7 @@ func _init(main) -> void:
 	root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); Fit.changed.connect(_refit); _refit()
 func _refit() -> void:      # 介面避開瀏海；規則開著就照新比例重開
 	root.offset_left = Fit.l; root.offset_top = Fit.t; root.offset_right = -Fit.r; root.offset_bottom = -Fit.b
-	if modal and is_instance_valid(modal) and not modal.is_queued_for_deletion(): rules(); rules()
+	if modal and is_instance_valid(modal) and not modal.is_queued_for_deletion() and not modal.has_meta("keep"): rules(); rules()
 
 ## 清掉對局介面；標題與選單會用到
 func clean() -> void:
@@ -60,9 +60,11 @@ func build() -> void:
 	clean()
 	for i in g.m.players.size(): _plate(i)
 	round_l = Cards.label("", 34, Color("f6e7c4"), Cards.body, 8, Color("17121a")); round_l.set_anchors_preset(Control.PRESET_CENTER_TOP); round_l.position = Vector2(-224, 14); round_l.size = Vector2(448, 54); round_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; round_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; var rs := StyleBoxFlat.new(); rs.bg_color = Color(0.09, 0.07, 0.10, 0.62); rs.set_corner_radius_all(28); rs.set_content_margin_all(0); round_l.add_theme_stylebox_override("normal", rs); root.add_child(round_l)
-	top_box = HBoxContainer.new(); top_box.set_anchors_preset(Control.PRESET_CENTER_TOP); top_box.position = Vector2(-292, 74); top_box.add_theme_constant_override("separation", 8); root.add_child(top_box)
-	for q in [["全圖", _on_map], ["規則", func(): rules()], ["加速", _on_speed], ["靜音", _on_mute]]:
-		var b := button(q[0], false, 34, 140, 84); b.pressed.connect(q[1]); top_box.add_child(b); b.set_meta("k", q[0])
+	top_box = HBoxContainer.new(); top_box.set_anchors_preset(Control.PRESET_CENTER_TOP); top_box.position = Vector2(-292 if g.net else -324, 74); top_box.add_theme_constant_override("separation", 8); root.add_child(top_box)
+	var tb := [["全圖", _on_map], ["規則", func(): rules()], ["加速", _on_speed], ["靜音", _on_mute]]
+	if g.net == null: tb.append(["暫存", func(): keep()])
+	for q in tb:
+		var b := button(q[0], false, 34, 140 if tb.size() < 5 else 124, 84); b.pressed.connect(q[1]); top_box.add_child(b); b.set_meta("k", q[0])
 	toast_l = Cards.label("", 42, Color("fff3d6"), Cards.body, 16, Color("17121a")); toast_l.set_anchors_preset(Control.PRESET_TOP_WIDE); toast_l.offset_top = 176; toast_l.offset_bottom = 236; toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; toast_l.modulate.a = 0; root.add_child(toast_l)
 	hand_box = Control.new(); hand_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hand_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hand_box)
 	prompt_p = panel("panel_dark"); prompt_p.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); prompt_p.size = Vector2(1000, 92); prompt_p.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(prompt_p); prompt_p.visible = false
@@ -240,11 +242,25 @@ func rules() -> void:
 	var q := button("畫質：精細" if g.fine else "畫質：省電", false, 38, 290, 96); row.add_child(q); q.pressed.connect(func(): g.fine = not g.fine; g.quality(); Save.opt["fine"] = g.fine; Save.save(); q.text = "畫質：精細" if g.fine else "畫質：省電")
 	if Fit.js and Fit.js.can(): var fu := button("全螢幕", false, 38, 230, 96); row.add_child(fu); fu.pressed.connect(func(): Fit.js.full())
 	if g.playing:
-		var lv := button("離開對局", false, 38, 260, 96); row.add_child(lv)
+		var lv := button("離開對局" if g.net else "暫存離開", false, 38, 260, 96); row.add_child(lv)
 		lv.pressed.connect(func():
-			if lv.text == "離開對局": lv.text = "確定離開？"
+			if g.net == null: g.leave()
+			elif lv.text == "離開對局": lv.text = "確定離開？"
 			else: g.leave())
 	var b := button("關閉", true, 38, 260, 96); row.add_child(b); b.pressed.connect(func(): modal.queue_free(); modal = null; if layer == 30: over(false))
+
+func unmodal() -> void:
+	if modal and is_instance_valid(modal): modal.queue_free()
+	modal = null
+## 暫存：說明存到哪裡，讓玩家選繼續或回標題
+func keep() -> void:
+	if modal and is_instance_valid(modal): return
+	modal = _dim(); modal.set_meta("keep", true); var p := panel("panel_paper"); p.set_anchors_preset(Control.PRESET_CENTER); p.offset_left = -560 + Fit.mid().x; p.offset_right = 560 + Fit.mid().x; p.offset_top = -250; p.offset_bottom = 250; modal.add_child(p); Sfx.play("stamp", 2)
+	var a := Cards.label("已經暫存", 76, Color("a3291c"), Cards.brush); a.set_anchors_preset(Control.PRESET_TOP_WIDE); a.offset_top = 44; a.offset_bottom = 150; a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.add_child(a)
+	var t := Cards.label("已存到第 %d 輪，會從%s回合的開頭接回來。\n之後每一回合都會自動存，直接關掉網頁也沒關係。" % [g.m.round_no, "你這" if g.m.cur == g.me else "對手這"], 36, Color("2a2226")); t.set_anchors_preset(Control.PRESET_TOP_WIDE); t.offset_top = 176; t.offset_bottom = 320; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.add_child(t)
+	var row := HBoxContainer.new(); row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); row.offset_top = -160; row.offset_bottom = -44; row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 40); p.add_child(row)
+	var x := button("回標題", false, 44, 340, 112); row.add_child(x); x.pressed.connect(func(): g.leave())
+	var y := button("繼續玩", true, 44, 340, 112); row.add_child(y); y.pressed.connect(func(): modal.queue_free(); modal = null)
 
 func _on_map() -> void:
 	if g.board.overview: g.board.track(g.m.cur)

@@ -23,7 +23,9 @@ func _ready() -> void:
 	if OS.has_feature("web"): js = JavaScriptBridge.get_interface("shMusic")
 	music_on = Save.opt.get("music", true); _apply()
 
+var hush := false                       # 換頁快轉時不出聲
 func play(n: String, vol := 0.0, pitch := 1.0) -> void:
+	if hush: return
 	var s = _s(n)
 	if s == null: return
 	for a in pool:
