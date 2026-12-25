@@ -51,19 +51,31 @@ func _seal(par: Control, pos: Vector2, s: float, t: String, on: bool) -> Panel:
 # ---------- 標題 ----------
 func home() -> void:
 	Sfx.music("bgm_title"); _page("res://art/ui/title_bg.jpg", 0.0, Control.PRESET_CENTER_RIGHT)
-	for q in [["S5", -120, -1060, 860], ["shenyan", 350, -730, 770]]:
-		var im := _fig(q[0], Rect2(0, 0, 10, 10), 0.05, root); im.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); im.offset_left = q[1]; im.offset_right = q[1] + q[3]; im.offset_top = q[2]; im.offset_bottom = q[2] + q[3]
+	var sky := ShaderMaterial.new(); sky.shader = load("res://shaders/title_bg.gdshader"); sky.set_shader_parameter("cloud", load("res://art/ui/cloud.png")); sky.set_shader_parameter("mist", load("res://art/ui/title_mist.png")); root.get_child(0).material = sky
+	for q in [["S5", -755, -1045, 860], ["shenyan", -385, -745, 790]]:      # 以畫面寬度的 42% 為中心，手機的寬螢幕也不會偏左
+		var im := _fig(q[0], Rect2(0, 0, 10, 10), 0.05, root); im.anchor_left = 0.42; im.anchor_right = 0.42; im.anchor_top = 1.0; im.anchor_bottom = 1.0; im.offset_left = q[1]; im.offset_right = q[1] + q[3]; im.offset_top = q[2]; im.offset_bottom = q[2] + q[3]
+		if not InkTitle.shown: im.modulate.a = 0.0; im.create_tween().tween_property(im, "modulate:a", 1.0, 0.9).set_delay(0.15 if q[0] == "S5" else 0.4)      # 第一次開啟：先看見山水，角色再從霧裡出現
+		if q[0] == "S5": _sea(-470, 2100.0, -26.0, 0.30, 0.92, 0.62)      # 應龍腳下的雲，在沈硯後面
+	_sea(-366, 2700.0, -40.0, 0.05, 1.0, 1.2, 0.9)
 	root.move_child(box, -1)
-	for i in 4: var l := Cards.label("山海墨契"[i], 190, Color("1d181c"), Cards.brush); l.position = Vector2(-960 + i * 208, -500 + (24 if i % 2 else 0)); box.add_child(l)
-	_lab(box, "擲骰繞行畫卷，請神獸替土地立契", 36, Color("4a3c3c"), Rect2(-950, -240, 830, 50), 1)
+	var ti := InkTitle.new("山海墨契", 262, 244.0); ti.position = Vector2(-1046, -357); box.add_child(ti)
+	var ui := Control.new(); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(ui)
+	if not InkTitle.shown:
+		ui.modulate.a = 0.0; ui.position.y = 26.0
+		ti.done.connect(func() -> void: var tw := ui.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); tw.tween_property(ui, "modulate:a", 1.0, 0.7).set_delay(0.35); tw.tween_property(ui, "position:y", 0.0, 0.7).set_delay(0.35))
 	var n := Save.next_ch(); var fin := Save.cleared() == 8; var S := Story.ch(n)
-	if Save.goals_n() == 24 and fin and Save.ending < 2: _btn(box, "落下最後一筆", Rect2(-900, -150, 760, 150), func(): ending(true), true, 60)
-	elif fin: _btn(box, "選擇章節", Rect2(-900, -150, 760, 150), chapters, true, 60)
-	else: _btn(box, "%s　第 %d 章 %s" % ["開始故事" if Save.cleared() == 0 else "繼續故事", n, S["name"]], Rect2(-900, -150, 760, 150), func(): prep(n), true, 52)
-	_btn(box, "選章", Rect2(-900, 14, 374, 124), chapters, false, 46); _btn(box, "自由對局", Rect2(-514, 14, 374, 124), func(): prep(Save.opt["map"], false), false, 46)
-	_btn(box, "連線對戰", Rect2(-900, 146, 760, 124), online, false, 50)
-	_btn(box, "里程碑 %d/%d" % [Save.got.size(), Save.MS.size()], Rect2(-900, 278, 374, 124), milestones, false, 46); _btn(box, "規則", Rect2(-514, 278, 374, 124), g.rules, false, 46)
-	_lab(box, "章節 %d/8　題款 %d/24　勝場 %d" % [Save.cleared(), Save.goals_n(), Save.c["wins"]], 32, Color("4a3c3c"), Rect2(-950, 416, 860, 50), 1)
+	if Save.goals_n() == 24 and fin and Save.ending < 2: _btn(ui, "落下最後一筆", Rect2(-900, -150, 760, 150), func(): ending(true), true, 60)
+	elif fin: _btn(ui, "選擇章節", Rect2(-900, -150, 760, 150), chapters, true, 60)
+	else: _btn(ui, "%s　第 %d 章 %s" % ["開始故事" if Save.cleared() == 0 else "繼續故事", n, S["name"]], Rect2(-900, -150, 760, 150), func(): prep(n), true, 52)
+	_btn(ui, "選章", Rect2(-900, 14, 374, 124), chapters, false, 46); _btn(ui, "自由對局", Rect2(-514, 14, 374, 124), func(): prep(Save.opt["map"], false), false, 46)
+	_btn(ui, "連線對戰", Rect2(-900, 146, 760, 124), online, false, 50)
+	_btn(ui, "里程碑 %d/%d" % [Save.got.size(), Save.MS.size()], Rect2(-900, 278, 374, 124), milestones, false, 46); _btn(ui, "規則", Rect2(-514, 278, 374, 124), g.rules, false, 46)
+	_lab(ui, "章節 %d/8　題款 %d/24　勝場 %d" % [Save.cleared(), Save.goals_n(), Save.c["wins"]], 32, Color("4a3c3c"), Rect2(-950, 416, 860, 50), 1)
+## 一條飄動的雲海：top 離畫面底部多高、size 圖寬、speed 每秒幾像素、cut 往下多遠淡掉
+func _sea(top: float, size: float, speed: float, seed_: float, a: float, cut: float, fog := 0.0) -> void:
+	var c := TextureRect.new(); c.texture = load("res://art/ui/cloud.png"); c.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED; c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; c.stretch_mode = TextureRect.STRETCH_SCALE; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.modulate.a = a
+	c.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); c.offset_top = top; c.offset_bottom = top + size * 0.25
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/cloud.gdshader"); m.set_shader_parameter("size", size); m.set_shader_parameter("speed", speed); m.set_shader_parameter("seed", seed_); m.set_shader_parameter("cut", cut); m.set_shader_parameter("fog", fog); c.material = m; root.add_child(c)
 
 # ---------- 選章 ----------
 func chapters() -> void:

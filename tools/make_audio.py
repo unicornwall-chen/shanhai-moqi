@@ -39,3 +39,8 @@ save('bell',mix(3.2,[(0,sum(a*np.sin(2*np.pi*f*T(3.2))*np.exp(-T(3.2)/k) for f,k
 save('coin',mix(.8,[(0,pluck(P[6],.6,.9),1),(.08,pluck(P[8],.6,.9),1)]),3,.6)
 save('levelup',mix(1.8,[(i*.09,pluck(f,1.4,.7),1) for i,f in enumerate((P[0],P[2],P[3],P[5],P[7]))]),4,.7)
 def drum(f=70,d=.3): t=T(.7); return np.sin(2*np.pi*(f*t+18*np.exp(-t/.03)*.03))*np.exp(-t/d)+.25*lp(nz(.7),900)*np.exp(-t/.03)
+def drop():      # 墨滴落在紙上：短促上滑的水滴聲，加一點悶響與回音
+    t=T(.9); f=430+520*(1-np.exp(-t/.030)); x=np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t/.075)*np.minimum(1,t/.002); y=x.copy()
+    for d,g in((.085,.34),(.17,.17),(.27,.09)): i=int(d*SR); y[i:]+=x[:-i]*g
+    return y*.8+lp(nz(.9),420)*env(int(SR*.9),.003,.06)*2.2
+save('drop',drop(),4,.6)

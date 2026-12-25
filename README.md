@@ -50,7 +50,10 @@
 | `web/net.js`、`web/peerjs.min.js` | 連線傳輸：Claude 頁面用 room 功能，其他網站用 WebRTC（PeerJS 公用配對伺服器） |
 | `scripts/Sfx.gd` | 音效與配樂：章節曲被戰鬥打斷會接回原處，戰鬥曲每場從不同段落開始 |
 | `web/music.js` | 網頁版配樂：需要時下載、解碼、無縫循環、淡入淡出 |
-| `web/shell.html`、`web/cover.jpg` | 網頁版的載入畫面與分享縮圖 |
+| `web/shell.html`、`web/loading.jpg`、`web/cover.jpg` | 網頁版的載入畫面與分享縮圖（縮圖用 `tools/covershot.tscn` 重拍） |
+| `scripts/InkTitle.gd` | 標題：墨滴逐字落下成字 |
+| `shaders/title_bg.gdshader`、`shaders/cloud.gdshader` | 標題背景：流動的霧與飄動的雲 |
+| `tools/make_clouds.py` | 產生標題的雲與霧區遮罩；換 `title_bg.jpg` 後要重跑 |
 | `tools/build_web.sh` | 匯出網頁版 |
 | `scripts/Board3D.gd` | 畫卷棋盤、立牌、鏡頭 |
 | `scripts/Figure.gd` | 立體人物：用厚度圖把插圖撐成模型 |
